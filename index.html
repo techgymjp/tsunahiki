@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja" data-boot>
+<head>
+<meta charset="utf-8">
+<title>綱引き</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="相手が息を吸った瞬間に引け。指1本で遊ぶ8人対8人の3D綱引き。">
+<meta name="theme-color" content="#8fd0f2">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://techgymjp.github.io/tsunahiki/">
+<meta property="og:title" content="綱引き / Tug of War">
+<meta property="og:description" content="相手が息を吸った瞬間に引け。 Pull the moment they breathe in.">
+<meta property="og:image" content="https://techgymjp.github.io/tsunahiki/ogp.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="modulepreload" href="src/main.js"><link rel="modulepreload" href="src/scene.js"><link rel="modulepreload" href="src/i18n.js">
+<link rel="modulepreload" href="vendor/three.module.min.js"><link rel="modulepreload" href="vendor/three.core.min.js">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="title">
+<canvas id="c"></canvas>
+<div id="pad"></div>
+
+<main id="title">
+  <h1 data-t="title">綱引き</h1>
+  <div class="foot">
+    <button id="play" class="big" disabled>準備中…</button>
+    <button id="how" class="plain" data-t="how">遊び方</button>
+  </div>
+</main>
+
+<section id="howto">
+  <h2 data-t="how"></h2>
+  <ul>
+    <li><svg viewBox="0 0 48 48"><circle cx="24" cy="30" r="13"/><path d="M24 4v14m-6-6 6 6 6-6"/></svg><p data-t="h1"></p></li>
+    <li><svg viewBox="0 0 48 48"><circle cx="24" cy="32" r="11" class="open"/><path d="M24 18V4m-6 6 6-6 6 6"/></svg><p data-t="h2"></p></li>
+    <li><svg viewBox="0 0 48 48"><circle cx="24" cy="15" r="9"/><path d="M8 42c0-12 6-15 16-15s16 3 16 15M4 26v-10m-3 4 3-4 3 4M44 26v-10m-3 4 3-4 3 4"/></svg><p data-t="h3"></p></li>
+    <li><svg viewBox="0 0 48 48"><rect x="4" y="18" width="40" height="14" rx="7" class="open"/><path d="M11 25h4"/></svg><p data-t="h4"></p></li>
+    <li><svg viewBox="0 0 48 48"><path d="M3 18h42M24 18v16M10 42h28m-6-5 6 5-6 5"/></svg><p data-t="h5"></p></li>
+    <li class="pc"><svg viewBox="0 0 48 48"><rect x="4" y="16" width="40" height="18" rx="4" class="open"/><path d="M14 28h20"/></svg><p data-t="pc"></p></li>
+  </ul>
+  <button id="back" class="big" data-t="back"></button>
+</section>
+
+<div id="hud">
+  <div id="top"><b id="time">30</b><span id="left" dir="auto"></span></div>
+  <div id="gauge"><span class="foe" data-t="rival"></span><i id="track"><u></u><em id="mark"></em></i><span class="us" data-t="you"></span></div>
+  <div id="breath"><span data-t="breath"></span><i><em id="fill"></em></i></div>
+</div>
+<div id="call" aria-live="polite"></div>
+<div id="say"></div>
+
+<section id="result">
+  <h2 id="verdict"></h2>
+  <p id="st1"></p><p id="st2"></p>
+  <button id="again" class="big" data-t="again"></button>
+  <div class="row"><button id="share" class="plain" data-t="share"></button><button id="home" class="plain" data-t="back"></button></div>
+</section>
+
+<div id="tools">
+  <select id="lang" aria-label="Language"></select>
+  <button id="mute" aria-label="Mute"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="on" d="M16 9c2 2 2 4 0 6m2.500-9c4 4 4 8 0 12"/><path class="x" d="m16 9 6 6m0-6-6 6"/></svg></button>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

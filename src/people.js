@@ -55,8 +55,19 @@ export function makeMaterial(model, colors, light) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 cA, cB, cC;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         if (vMapUv.x > 0.5) { bool up = vMapUv.y > 0.746;
-          if (!up) diffuseColor.rgb = sampledDiffuseColor.r * mix(cB, cA, smoothstep(0.25, 0.75, sampledDiffuseColor.g));
+          if (!up) diffuseColor.rgb = sampledDiffuseColor.r * mix(cB, cA, sampledDiffuseColor.g);
           else if (vMapUv.x > 0.667) diffuseColor.rgb = sampledDiffuseColor.r * cC; }`);
+    // 空の光が輪郭に回りこむ分と、肌の汗のてかり
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+        { vec3 V = normalize(vViewPosition); float rim = pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 3.0); bool flesh = vMapUv.x < 0.5;
+          outgoingLight += diffuseColor.rgb * vec3(0.75, 0.88, 1.0) * rim * (0.35 + 0.35 * clamp(normal.y + 0.4, 0.0, 1.0));
+          #if NUM_DIR_LIGHTS > 0
+          vec3 Ld = directionalLights[0].direction; float nl = dot(normal, Ld), sp = pow(clamp(dot(normal, normalize(Ld + V)), 0.0, 1.0), flesh ? 26.0 : 9.0) * clamp(nl * 3.0, 0.0, 1.0);
+          outgoingLight += directionalLights[0].color * sp * (flesh ? 0.04 : 0.004);
+          if (flesh) outgoingLight += diffuseColor.rgb * vec3(0.30, 0.09, 0.045) * (1.0 - smoothstep(0.0, 0.45, abs(nl)));
+          #endif
+        }
+        #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'people' + (light ? 1 : 0);
   return m;

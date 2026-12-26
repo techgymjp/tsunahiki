@@ -42,23 +42,62 @@ const MAKE = {
   lose: [1, c => { [392, 330, 262].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t = i * 0.2; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3, t + 0.02); g.gain.linearRampToValueAtTime(0, t + 0.45); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.5); }); }],
 };
 
+// ---- 曲 ----  祭りばやし風のオリジナル。8小節を、太鼓（base）・笛（tune）・追い太鼓（drive）の3枚に分けて重ねる
+const BEAT = 60 / 136, BAR = BEAT * 4, SONG = BAR * 8, S16 = BEAT / 4;
+const hit = (c, out, t, f0, f1, len, vol, type = 'sine') => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.6); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len); };
+const snap = (c, out, n, t, f, q, len, vol) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = n; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(filter(c, 'bandpass', f, q)).connect(g).connect(out); s.start(t, (t * 7.3) % 0.7); s.stop(t + len); };
+const grid = (pat, fn) => { for (let b = 0; b < 8; b++) { const p = pat[b % pat.length]; for (let i = 0; i < 16; i++) if (p[i] !== '.') fn((b * 16 + i) * S16 + (i % 2 ? S16 * 0.16 : 0), p[i], b); } };   // 裏を少し遅らせて、はねる
+const NOTE = { D: 293.66, E: 329.63, G: 392, A: 440, C: 523.25, d: 587.33, e: 659.26, g: 783.99, a: 880, c: 1046.5 };
+// 笛：[音, 長さ(8分音符)]。. は休み
+const FLUTE = 'a3 g1 e2 g2|a2 c1 a1 g2 .2|e3 d1 e1 g1 e2|d2 C1 A1 A2 .2|a1 a1 g1 a1 c2 a2|g1 a1 g1 e1 d2 e2|g2 e1 d1 C1 d1 e1 C1|A4 .4';
+const SONGS = {
+  base: c => {
+    const n = noise(c, 1).buffer, o = c.destination;
+    grid(['O..o..O...o.O...', 'O..o..O.o.o.O.o.', 'O..o..O...o.O...', 'O.oo..O.O.O.o.oo'], (t, k) => { const v = k === 'O' ? 0.8 : 0.42; hit(c, o, t, 118, 56, 0.42, v); snap(c, o, n, t, 380, 0.8, 0.07, v * 0.5); });
+    grid(['x.xxx.xxx.xxx.xx'], (t, k, b) => { const i = Math.round(t / S16) % 4 === 0; hit(c, o, t, 2630, 2620, i ? 0.16 : 0.05, i ? 0.075 : 0.035, 'triangle'); hit(c, o, t, 4170, 4160, i ? 0.10 : 0.04, i ? 0.04 : 0.02); });
+    // 三味線ふうの低い弦
+    grid(['A..A..E.A..G..E.', 'A..A..C.A..G..E.', 'D..D..A.D..E..G.', 'A..A..E.G..E..A.'], (t, k) => { const g = c.createGain(); g.gain.value = 0.55; g.connect(filter(c, 'lowpass', 1500, 0.8)).connect(o); hit(c, g, t, NOTE[k] / 2, NOTE[k] / 2 - 0.5, 0.26, 0.30, 'sawtooth'); snap(c, o, n, t, 2200, 1.5, 0.02, 0.10); });
+  },
+  tune: c => {
+    const n = noise(c, 1).buffer; FLUTE.split('|').forEach((bar, b) => { let t = b * BAR; for (const w of bar.split(' ')) {
+      const f = NOTE[w[0]], len = Number(w[1]) * BEAT / 2, at = t; t += len; if (!f) continue;
+      const g = c.createGain(), v = c.createOscillator(), vd = c.createGain(), end = at + len * 0.94; v.frequency.value = 5.6; vd.gain.setValueAtTime(0, at); vd.gain.linearRampToValueAtTime(f * 0.012, at + Math.min(0.3, len)); v.connect(vd); v.start(at); v.stop(end);
+      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.42, at + 0.03); g.gain.setValueAtTime(0.36, Math.max(at + 0.04, end - 0.05)); g.gain.linearRampToValueAtTime(0, end); g.connect(c.destination);
+      for (const [k, a] of [[1, 0.75], [2, 0.2], [3, 0.06]]) { const o = c.createOscillator(), h = c.createGain(); h.gain.value = a; o.frequency.setValueAtTime(f * k * 1.12, at); o.frequency.exponentialRampToValueAtTime(f * k, at + 0.035); vd.connect(o.frequency); o.connect(h).connect(g); o.start(at); o.stop(end); }   // 指打ちの前打音
+      const s = c.createBufferSource(), h = c.createGain(); s.buffer = n; s.loop = true; h.gain.value = 0.16; s.connect(filter(c, 'bandpass', f * 2, 2)).connect(h).connect(g); s.start(at); s.stop(end);
+    } });
+  },
+  drive: c => {
+    const n = noise(c, 1).buffer, o = c.destination;
+    grid(['T.ttT.ttT.ttTttt', 'T.ttT.ttTtTtTTTT'], (t, k) => { const v = k === 'T' ? 0.42 : 0.2; hit(c, o, t, 460, 330, 0.09, v, 'triangle'); snap(c, o, n, t, 2600, 0.9, 0.05, v * 0.8); });
+    grid(['O...O...O...O.O.'], t => { hit(c, o, t, 92, 44, 0.5, 0.75); });
+  },
+};
+const songs = async (Off, buf) => { const len = Math.round(SONG * RATE); await Promise.all(Object.entries(SONGS).map(async ([k, make]) => {
+  const c = new Off(1, len + RATE, RATE); make(c); const all = (await c.startRendering()).getChannelData(0), b = new Off(1, 1, RATE).createBuffer(1, len, RATE), d = b.getChannelData(0);
+  d.set(all.subarray(0, len)); for (let i = 0; i < RATE; i++) d[i] += all[len + i]; buf['song_' + k] = b;   // 終わりの余韻を頭に重ね、切れ目をなくす
+})); };
+
 export function createAudio(muted) {
-  const buf = {}; let ctx, master, strain, crowd, last = -1, lastC = -1;
+  const buf = {}; let ctx, master, strain, crowd, last = -1, lastC = -1; const layers = [], levels = [-1, -1, -1];
   const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext, Ctx = window.AudioContext || window.webkitAudioContext;
   const load = async () => {
     if (!Off || !Ctx) return;
-    await Promise.all(Object.entries(MAKE).map(async ([k, [len, make]]) => { const c = new Off(1, Math.ceil(len * RATE), RATE); make(c); buf[k] = await c.startRendering(); }));
+    await Promise.all(Object.entries(MAKE).map(async ([k, [len, make]]) => { const c = new Off(1, Math.ceil(len * RATE), RATE); make(c); buf[k] = await c.startRendering(); })); await songs(Off, buf);
     ctx = new Ctx({ latencyHint: 'interactive' });
     master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
     strain = ctx.createGain(); strain.gain.value = 0; strain.connect(master);
     const s = ctx.createBufferSource(); s.buffer = buf.strain; s.loop = true; s.connect(strain); s.start();
     crowd = ctx.createGain(); crowd.gain.value = 0; crowd.connect(master); const w = ctx.createBufferSource(); w.buffer = buf.crowd; w.loop = true; w.connect(crowd); w.start();
+    const t0 = ctx.currentTime + 0.05; for (const k in SONGS) { const g = ctx.createGain(), q = ctx.createBufferSource(); g.gain.value = 0; g.connect(master); q.buffer = buf['song_' + k]; q.loop = true; q.connect(g); q.start(t0); layers.push(g); }
   };
   return {
     // 音が作れない端末でも、待たせずに遊べるようにする
-    ready: Promise.race([load().catch(() => {}), new Promise(r => setTimeout(r, 4000))]),
-    names: () => Object.keys(buf),
+    ready: Promise.race([load().catch(() => {}), new Promise(r => setTimeout(r, 9000))]),
+    names: () => Object.keys(buf), buf,
     unlock() { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); },
+    // 3枚の音量。相手が吸う間は、すぐに消える
+    bgm(...v) { v.forEach((x, i) => { if (layers[i] && x !== levels[i]) { levels[i] = x; layers[i].gain.setTargetAtTime(x, ctx.currentTime, x ? 0.10 : 0.02); } }); },
     crowd(level) { if (crowd && level !== lastC) { lastC = level; crowd.gain.setTargetAtTime(level, ctx.currentTime, level ? 0.12 : 0.03); } },
     play(k) { if (!ctx || !buf[k] || muted) return; const s = ctx.createBufferSource(); s.buffer = buf[k]; s.connect(master); s.start(); },
     strain(level) { if (strain && level !== last) { last = level; strain.gain.setTargetAtTime(level, ctx.currentTime, 0.02); } },

@@ -8,12 +8,12 @@ export function createMatch(cfg, opp, beat = cfg.callBeat) {
     t: -(beat * 3 + cfg.callLead),
     pos: 0, pending: 0,          // pending は、これから一気に動く残り
     worst: 0,                    // いちばん引かれた位置
-    breath: 1, held: false, releasedFor: 9, slip: 0,
+    breath: 1, held: false, low: false, wait: 0, releasedFor: 9, slip: 0,
     call: -1, startBonus: false, startUsed: false,
-    foe: { inhaling: false, since: 0, n: 0, firm: 0, inhale: 0, feintAt: -1, feint: -1, surging: false, deep: false, broken: 0, hit: false },
+    foe: { inhaling: false, since: 0, n: 0, firm: 0, inhale: 0, feintAt: -1, feint: -1, surging: false, deep: false, broken: 0, hit: false, heaved: false },
     streak: 0, brink: false, last: false,
     over: false, result: null,
-    perfects: 0, goods: 0, slips: 0, breaks: 0,
+    perfects: 0, goods: 0, heaves: 0, slips: 0, breaks: 0,
     delays: [],                  // 吸っている間に押した時の、吸い始めからの遅れ
     events: [],
   };
@@ -24,7 +24,7 @@ export function createMatch(cfg, opp, beat = cfg.callBeat) {
 function beat_(m) {
   const f = m.foe, o = m.opp, r = o.late && m.pos >= o.late.at ? o.late.rhythm : o.rhythm, b = r[f.n % r.length];
   [f.firm, f.inhale] = b; f.feintAt = b[2] ?? -1;
-  f.surging = isSurge(o, f.n); f.deep = isSurge(o, f.n + 1); f.since = 0; f.inhaling = false; f.hit = false; f.feint = -1;
+  f.surging = isSurge(o, f.n); f.deep = isSurge(o, f.n + 1); f.since = 0; f.inhaling = false; f.hit = false; f.heaved = false; f.feint = -1;
   if (f.surging) f.feintAt = -1;
 }
 const isSurge = (o, n) => n >= o.surge && (n - o.surge) % o.every === 0;
@@ -59,7 +59,7 @@ export function press(m) {
   m.breath -= c.pressCost + (f.inhaling || surge || f.broken ? 0 : c.firmCost);
   if (m.breath <= 0) return slipDown(m);
 
-  if (surge) { m.events.push({ type: 'brace' }); return; }
+  if (surge) return;
   if (f.broken) return;
   if (!f.inhaling) { m.streak = 0; m.events.push({ type: f.feint >= 0 ? 'fooled' : 'firm' }); return; }
   if (!ready || f.hit) { m.events.push({ type: 'weak' }); return; }
@@ -67,7 +67,7 @@ export function press(m) {
   m.delays.push(d); f.hit = true;
   if (d > c.goodWindow) { m.streak = 0; m.events.push({ type: 'weak' }); return; }
 
-  const perfect = d <= c.perfectWindow, gain = (perfect ? c.perfectGain : c.goodGain) * (m.opp.gain ?? 1) * (m.brink ? c.brinkGain : m.last ? c.lastGain : 1);
+  const perfect = d <= c.perfectWindow, gain = (perfect ? c.perfectGain : c.goodGain) * boost(m);
   if (perfect) { m.perfects++; m.streak++; } else { m.goods++; m.streak = 0; }
   if (m.streak >= c.streakToBreak) {
     m.streak = 0; m.breaks++; f.broken = c.breakTime; m.pending += gain + c.breakGain * (m.opp.gain ?? 1);
@@ -75,14 +75,27 @@ export function press(m) {
   } else { m.pending += gain; m.events.push({ type: perfect ? 'perfect' : 'good', gain, streak: m.streak }); }
 }
 
+const boost = m => (m.opp.gain ?? 1) * (m.brink ? m.cfg.brinkGain : m.last ? m.cfg.lastGain : 1);
+
+// 押したまま下へ：腰を落とす
+export function lower(m, on) { m.low = on && m.held; }
+// 押したまま上へ払う：もうひと引き
+export function heave(m) {
+  if (m.over || !m.held || m.t < 0 || m.wait > 0) return;
+  const c = m.cfg, f = m.foe, ok = f.inhaling && f.hit && !f.heaved; m.low = false; m.wait = c.heaveWait;
+  m.breath -= ok ? c.heaveCost : c.heaveMiss; if (m.breath <= 0) return slipDown(m);
+  if (!ok) { m.events.push({ type: f.inhaling ? 'weak' : 'firm' }); return; }
+  f.heaved = true; m.heaves++; const gain = c.heaveGain * boost(m); m.pending += gain; m.events.push({ type: 'heave', gain });
+}
+
 export function release(m) {
   if (!m.held) return;
-  m.held = false;
-  m.releasedFor = 0;
+  m.held = m.low = false;
+  m.releasedFor = 0; m.braced = false;
 }
 
 function slipDown(m) {
-  m.breath = 0; m.held = false; m.releasedFor = 0; m.streak = 0;
+  m.breath = 0; m.held = m.low = false; m.releasedFor = 0; m.streak = 0;
   m.slip = m.cfg.slipTime; m.slips++;
   m.pending -= m.cfg.slipLoss;
   m.events.push({ type: 'slip', gain: -m.cfg.slipLoss });
@@ -106,10 +119,12 @@ export function step(m, dt) {
   stepFoe(m, dt);
   const f = m.foe, surge = surgingNow(m), soft = m.brink ? c.brinkDrag : 1;
   let v = 0;
+  m.wait = Math.max(0, m.wait - dt); if (!surge) m.braced = false;
   if (m.held) {
-    m.breath -= c.holdDrain * dt;
+    m.breath -= c.holdDrain * (surge && m.low ? c.surgeLowDrain : 1) * dt;
+    if (surge && m.low && !m.braced) { m.braced = true; m.events.push({ type: 'brace' }); }
     if (m.breath <= 0) slipDown(m);
-    v = f.broken ? c.pullVsInhale * 2 : surge ? -c.surgeHeld : f.inhaling ? c.pullVsInhale : c.pullVsFirm;
+    v = f.broken ? c.pullVsInhale * 2 : surge ? -(m.low ? c.surgeLow : c.surgeHeld) : f.inhaling ? c.pullVsInhale : c.pullVsFirm;
   } else if (surge) v = -c.surgeOpen * soft;
   else if (!f.inhaling && !f.broken && !m.slip) v = -(m.opp.dragged ?? c.dragged) * soft;
   if (m.slip > 0) m.slip = Math.max(0, m.slip - dt);
@@ -132,7 +147,7 @@ export function step(m, dt) {
 }
 
 function finish(m, by) {
-  m.over = true; m.held = false; m.by = by;
+  m.over = true; m.held = m.low = false; m.by = by;
   m.pos = Math.max(-m.cfg.winDistance, Math.min(m.cfg.winDistance, m.pos));
   m.result = m.pos > 0 ? 'win' : 'lose';
   m.comeback = m.result === 'win' && m.worst <= -m.cfg.comebackFrom ? Math.max(1, Math.round((m.cfg.winDistance + m.worst) * 100)) : 0;

@@ -4,6 +4,7 @@ const KEYS = ['title', 'play', 'how', 'again', 'share', 'back', 'copied', 'loadi
   'statPerfect', 'statDelay', 'h1', 'h2', 'h3', 'h4', 'h5', 'pc'];
 // 後から増えた文言
 const KEYS2 = ['r1', 'r2', 'r3', 'r4', 'r5', 'next', 'champ', 'round', 'took', 'lost', 'brk', 'surge', 'brink', 'last', 'comeback', 'h6', 'h7', 'fooled', 'brace'];
+const KEYS3 = ['today', 'heave', 'h8'];
 
 const RAW = {
   ja: ['日本語', ['綱引き', 'はじめる', '遊び方', 'もう1回', 'シェア', '戻る', 'コピーしました', '準備中…', 'こちら', '町内会', '息', 'あと{m}m',
@@ -131,10 +132,34 @@ const MORE = {
   "ta": ["சந்தை அணி", "சுமோ அணி", "உற்சாக அணி", "எட்டு இரட்டையர்", "கடந்த ஆண்டு சாம்பியன்கள்", "அடுத்த அணி", "சாம்பியன்!", "சுற்று {k}", "சுற்றை வென்றோம்!", "சுற்றை இழந்தோம்", "அவர்கள் சரிந்தனர்!", "பாய்கிறார்கள்! தாங்குங்கள்!", "விளிம்பில்!", "கடைசி முயற்சி!", "{c} செ.மீ-லிருந்து மீண்டு வெற்றி!", "சில நேரம் அவர்கள் ஆழமாக மூச்சிழுத்துப் பாய்வார்கள். தாங்க அழுத்திப் பிடித்திருங்கள்.", "தொடர்ந்து மூன்று துல்லியமான இழுப்புகள் அவர்களைச் சரியவைக்கும். முதலில் 2 சுற்று வெல்பவர் முன்னேறுவார்.", "அது ஏமாற்று!", "தாங்கிவிட்டோம்!"],
 };
 
+// 今日の相手と、上下の操作
+const MORE2 = {
+  "ja": ["今日の相手", "もうひと引き！", "押したまま下へ引くと、腰を落として総攻めに耐える。吸った瞬間に引いた後、上へ払うと、もうひと引き。"],
+  "en": ["Today’s team", "Extra heave!", "While holding, drag down to sink low and survive a charge. After a pull as they inhale, flick up for an extra heave."],
+  "es": ["Equipo de hoy", "¡Otro tirón!", "Sin soltar, arrastra hacia abajo para agacharte y aguantar el ataque. Tras tirar cuando inspiran, desliza hacia arriba para otro tirón."],
+  "pt": ["Time de hoje", "Mais uma puxada!", "Sem soltar, arraste para baixo para se agachar e resistir ao ataque. Depois de puxar na inspiração, deslize para cima para puxar mais."],
+  "de": ["Team des Tages", "Noch ein Ruck!", "Halte und ziehe nach unten, um tief zu stehen und dem Angriff standzuhalten. Nach einem Zug beim Einatmen nach oben wischen: noch ein Ruck."],
+  "fr": ["Équipe du jour", "Encore un coup !", "Sans relâcher, glissez vers le bas pour vous baisser et résister à l’attaque. Après un tir à l’inspiration, glissez vers le haut pour tirer encore."],
+  "it": ["Squadra di oggi", "Un altro strappo!", "Tenendo premuto, trascina in basso per abbassarti e resistere all’attacco. Dopo un tiro mentre inspirano, scorri in alto per un altro strappo."],
+  "ko": ["오늘의 상대", "한 번 더!", "누른 채 아래로 끌면 자세를 낮춰 총공격을 버팁니다. 숨을 들이쉴 때 당긴 뒤 위로 밀면 한 번 더 당깁니다."],
+  "zh-Hant": ["今日對手", "再拉一把！", "按住往下拖，壓低身體撐過總攻擊。趁對方吸氣拉動後，往上滑就能再拉一把。"],
+  "id": ["Lawan hari ini", "Tarik lagi!", "Sambil menekan, geser ke bawah untuk merendah dan menahan serangan. Setelah menarik saat mereka menghirup napas, usap ke atas untuk tarikan tambahan."],
+  "ru": ["Команда дня", "Ещё рывок!", "Не отпуская, потяните вниз, чтобы присесть и выдержать атаку. После рывка на их вдохе смахните вверх: ещё рывок."],
+  "vi": ["Đối thủ hôm nay", "Kéo thêm nữa!", "Vẫn nhấn giữ, kéo xuống để hạ thấp người và chống đợt tấn công. Sau khi kéo lúc họ hít vào, vuốt lên để kéo thêm."],
+  "tr": ["Bugünün takımı", "Bir daha!", "Basılı tutarken aşağı sürükle: çömelip hücuma diren. Nefes alırken çektikten sonra yukarı kaydır: bir çekiş daha."],
+  "th": ["ทีมวันนี้", "ดึงอีกที!", "กดค้างแล้วลากลงเพื่อย่อตัวต้านการบุก หลังดึงตอนอีกฝ่ายหายใจเข้า ปัดขึ้นเพื่อดึงเพิ่มอีกที"],
+  "ar": ["فريق اليوم", "سحبة إضافية!", "أثناء الضغط اسحب إصبعك إلى الأسفل لتنخفض وتصمد أمام الهجوم. وبعد السحب عند شهيقهم مرّر إلى الأعلى لسحبة إضافية."],
+  "hi": ["आज की टीम", "एक और खिंचाव!", "दबाए रखकर नीचे खींचें: झुककर हमला झेलें। उनके साँस लेते समय खींचने के बाद ऊपर स्वाइप करें: एक और खिंचाव।"],
+  "bn": ["আজকের দল", "আরেক টান!", "চেপে ধরে নিচে টানুন: নিচু হয়ে আক্রমণ সামলান। ওরা শ্বাস নেওয়ার সময় টানার পর ওপরে সোয়াইপ করুন: আরেক টান।"],
+  "ur": ["آج کی ٹیم", "ایک اور کھنچاؤ!", "دبائے رکھ کر نیچے کھینچیں: جھک کر حملہ سہیں۔ ان کے سانس لیتے وقت کھینچنے کے بعد اوپر سوائپ کریں: ایک اور کھنچاؤ۔"],
+  "sw": ["Timu ya leo", "Vuta tena!", "Ukiwa umeshikilia, buruta chini ili kuinama na kustahimili shambulio. Baada ya kuvuta wanapovuta pumzi, telezesha juu ili kuvuta tena."],
+  "ta": ["இன்றைய அணி", "இன்னொரு இழுப்பு!", "அழுத்தியபடி கீழே இழுத்தால் தாழ்ந்து பாய்ச்சலைத் தாங்கலாம். அவர்கள் மூச்சிழுக்கும்போது இழுத்த பின் மேலே தள்ளினால் இன்னொரு இழுப்பு."],
+};
+
 export const LANGS = Object.entries(RAW).map(([code, [name]]) => ({ code, name }));
-export const TEXT = Object.fromEntries(Object.entries(RAW).map(([code, [, v]]) => [code, Object.fromEntries([...v.map((s, i) => [KEYS[i], s]), ...MORE[code].map((s, i) => [KEYS2[i], s])])]));
+export const TEXT = Object.fromEntries(Object.entries(RAW).map(([code, [, v]]) => [code, Object.fromEntries([...v.map((s, i) => [KEYS[i], s]), ...MORE[code].map((s, i) => [KEYS2[i], s]), ...MORE2[code].map((s, i) => [KEYS3[i], s])])]));
 export const isRtl = code => code === 'ar' || code === 'ur';
-const ALL = [...KEYS, ...KEYS2];
+const ALL = [...KEYS, ...KEYS2, ...KEYS3];
 export { ALL as KEYS };
 
 export function pickLang(saved, wanted = []) {

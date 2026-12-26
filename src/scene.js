@@ -44,7 +44,7 @@ export async function createScene(canvas, light, onProgress) {
   decal(3, 24, 0, 0, (g, w, h) => { for (let i = 0; i < 2600; i++) { const x = w / 2 + (Math.random() + Math.random() + Math.random() - 1.5) * w * 0.42, y = Math.random() * h, l = 4 + Math.random() * 16; g.fillStyle = Math.random() < 0.6 ? `rgba(70,42,20,${0.04 + Math.random() * 0.10})` : `rgba(255,226,180,${0.03 + Math.random() * 0.07})`; g.beginPath(); g.ellipse(x, y, 2 + Math.random() * 4, l, (Math.random() - 0.5) * 0.5, 0, 7); g.fill(); } }, 90);
 
   // ---- 綱 ----
-  const SEG = 110, RAD = 8, L = TAIL + 1.9, RR = 0.031, rg = new THREE.BufferGeometry(), rp = new Float32Array((SEG + 1) * (RAD + 1) * 3), rn = rp.slice(), ru = new Float32Array((SEG + 1) * (RAD + 1) * 2), ri = [], px = new Float32Array(SEG + 1), py = new Float32Array(SEG + 1), pz = new Float32Array(SEG + 1);
+  const SEG = 170, RAD = 8, L = TAIL + 1.9, RR = 0.031, rg = new THREE.BufferGeometry(), rp = new Float32Array((SEG + 1) * (RAD + 1) * 3), rn = rp.slice(), ru = new Float32Array((SEG + 1) * (RAD + 1) * 2), ri = [], px = new Float32Array(SEG + 1), py = new Float32Array(SEG + 1), pz = new Float32Array(SEG + 1);
   for (let i = 0; i <= SEG; i++) for (let j = 0; j <= RAD; j++) { const k = i * (RAD + 1) + j; ru[k * 2] = j / RAD; ru[k * 2 + 1] = i / SEG * L * 2 * 3.2; if (i < SEG && j < RAD) ri.push(k, k + RAD + 1, k + 1, k + 1, k + RAD + 1, k + RAD + 2); }
   rg.setAttribute('position', new THREE.BufferAttribute(rp, 3).setUsage(THREE.DynamicDrawUsage)); rg.setAttribute('normal', new THREE.BufferAttribute(rn, 3).setUsage(THREE.DynamicDrawUsage)); rg.setAttribute('uv', new THREE.BufferAttribute(ru, 2)); rg.setIndex(ri);
   const rope = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ map: ropeT, normalMap: ropeN, side: THREE.DoubleSide })); rope.frustumCulled = false; rope.castShadow = true; rope.receiveShadow = true; scene.add(rope);
@@ -74,12 +74,12 @@ export async function createScene(canvas, light, onProgress) {
   function kickDust(team, f, n, pow) { for (let k = 0; k < n; k++) { const p = team[Math.floor(Math.random() * TEAM)]; puff(p.root.x + rnd(0.3), 0.08, p.root.z + f * (0.35 + rnd(0.3)), rnd(0.5) * pow, 0.35 * pow * Math.random(), f * (0.3 + Math.random() * 0.9) * pow, 0.18 + Math.random() * 0.25, 0.30, 0.6 + Math.random() * 0.7); } }
 
   // ---- 見た目だけの状態 ----
-  const v = { slack: 0, slackV: 0, own: 0, hit: 0, fall: 0, over: 0, shake: 0, camZ: 0, near: 0, time: 0, surge: 0, brk: 0, down: 0, ay: { own: 1.2, foe: 1.2 } };
+  const v = { slack: 0, slackV: 0, own: 0, hit: 0, fall: 0, over: 0, shake: 0, camZ: 0, near: 0, time: 0, surge: 0, brk: 0, down: 0, low: 0, heave: 0, ay: { own: 1.2, foe: 1.2 } };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function ropeY(r, ph = 0) {
     const g = Math.abs(r); let y = ROPE_Y;
-    if (g < FRONT + 0.1) { const c = Math.cos(g / (FRONT + 0.1) * Math.PI / 2); y -= v.slack * 0.55 * c * c; }
-    else if (r < 0) y -= v.slack * 0.13 * Math.abs(Math.sin((g - FRONT) / GAP * Math.PI));
+    if (g < FRONT - 0.28) y -= v.slack * 0.46 * (1 - (g / (FRONT - 0.28)) ** 2);   // 両手の間で、綱が自重で垂れる
+    else if (r < 0 && g > FRONT) y -= v.slack * 0.13 * Math.abs(Math.sin((g - FRONT) / GAP * Math.PI));
     y += Math.sin(v.time * 95 + r * 4 + ph) * 0.006 * clamp(1 - v.slack * 1.4) * clamp(2.4 - g);
     y = lerp(y, r < 0 ? v.ay.foe : v.ay.own, smooth((g - TAIL + 0.35) / 0.55));
     y = lerp(y, RR, smooth((g - TAIL - 0.42) / 0.8));
@@ -101,7 +101,7 @@ export async function createScene(canvas, light, onProgress) {
     P.grip = Q.grip > 0.5;
     for (let e = 0; e < 2; e++) {
       const sg = e ? -1 : 1, h = P.hands[e];
-      if (P.grip) { const zl = (P.hip[2] - Math.sin(P.lean - P.curl * 0.5) * 0.5) * s + (e === (ropeSide > 0 ? 0 : 1) ? 0.27 : 0.45) - 0.12 * clamp(1 - Q.lean * 1.6) + 0.05 * Q.stumble; h[0] = -p.root.x * f / s; h[1] = ropeY(r0 + f * zl) / s; h[2] = zl / s; }
+      if (P.grip) { const zl = (P.hip[2] - Math.sin(P.lean - P.curl * 0.5) * 0.5) * s + (e === (ropeSide > 0 ? 0 : 1) ? 0.27 : 0.45) - 0.24 * clamp(1 - Q.lean * 1.6) + 0.05 * Q.stumble; h[0] = -p.root.x * f / s; h[1] = ropeY(r0 + f * zl) / s; h[2] = zl / s; }
       else if (Q.cheer > 0.3) { h[0] = sg * (0.34 + 0.04 * Math.sin(t * 9 + i)); h[1] = J.neck[1] + 0.46 + hop; h[2] = 0.08; P.elbow = [sg, -0.1, 0.2]; }
       else { h[0] = sg * 0.24; h[1] = H * 0.80; h[2] = 0.22; P.elbow = [sg, 0, -0.6]; }
       // 踏んだ足は地面に残り、動いた分だけ踏みかえる
@@ -132,13 +132,13 @@ export async function createScene(canvas, light, onProgress) {
     const surge = !demo && live && surgingNow(m); up = Math.max(up, trick * 0.72);
     const sink = !f.inhaling && pull ? smooth(f.since / f.firm) : 0;
 
-    ease('own', m.held ? 1 : 0, 14); ease('hit', 0, 4.2); ease('fall', m.slip > 0.4 ? 1 : 0, m.slip > 0.4 ? 11 : 6); ease('surge', surge ? 1 : 0, 9); ease('brk', f.broken > 0 && live ? 1 : 0, f.broken > 0 ? 14 : 5);
+    ease('own', m.held ? 1 : 0, 14); ease('hit', 0, 4.2); ease('fall', m.slip > 0.4 ? 1 : 0, m.slip > 0.4 ? 11 : 6); ease('low', m.low ? 1 : 0, 12); ease('heave', 0, 5); ease('surge', surge ? 1 : 0, 9); ease('brk', f.broken > 0 && live ? 1 : 0, f.broken > 0 ? 14 : 5);
     ease('over', m.over ? 1 : 0, 4); ease('shake', surge ? 0.35 : 0, 8); v.down = m.over ? smooth(v.over * 1.1) : 0; ease('near', !demo && live && (m.brink || m.last) ? 1 : 0, 2);
     const want = !going ? 0.10 : clamp(real) * (1 - clamp(yank * 2));                            // たるみ。引いたら張る
     for (let k = 0, h = dt / 4; k < 4; k++) { v.slackV += ((want - v.slack) * 700 - v.slackV * 34) * h; v.slack += v.slackV * h; }
 
     const win = m.over && m.result === 'win' ? v.over : 0, lose = m.over && m.result === 'lose' ? v.over : 0, tired = clamp((m.cfg.tiredBelow - m.breath) / m.cfg.tiredBelow), on = 1 - v.over;
-    Qo.lean = (0.48 + 0.40 * v.own + 0.32 * yank + 0.10 * v.surge) * on; Qo.crouch = (0.92 - 0.12 * v.own) * on; Qo.effort = v.own * on; Qo.fall = v.fall; Qo.tremble = live ? tired * 1.8 + v.own * 0.5 : 0; Qo.stumble = v.surge * (1 - v.own) * 0.8;
+    Qo.lean = (0.48 + 0.40 * v.own + 0.32 * yank + 0.10 * v.surge + 0.30 * v.heave - 0.10 * v.low) * on; Qo.crouch = (0.92 - 0.12 * v.own + 0.62 * v.low - 0.45 * v.heave) * on; Qo.effort = v.own * on; Qo.fall = v.fall; Qo.tremble = live ? tired * 1.8 + v.own * 0.5 : 0; Qo.stumble = v.surge * (1 - v.own) * 0.8;
     Qo.raise = live && !m.held && going ? 0.45 * (0.5 + 0.5 * Math.sin(v.time * 6)) * clamp(1.35 - m.breath) : 0; Qo.mouth = Math.max(win * 0.6, tired * 0.6, v.fall * 0.6); Qo.cheer = win; Qo.droop = lose; Qo.grip = m.over && v.over > 0.15 ? 0 : 1;
     Qf.lean = Math.max(-0.25, (going ? lerp(0.86 + 0.24 * v.surge - 0.05 * sink, 0.10, clamp(up)) : 0.35) * on - 0.62 * yank - 0.5 * v.brk);
     Qf.crouch = lerp(0.86, 0.12, clamp(up)) * on + 0.15 * v.brk; Qf.raise = pull ? up - 0.45 * sink : 0; Qf.effort = pull ? 1 - clamp(up) : 0; Qf.mouth = Math.max(clamp(up), shout, v.surge, v.brk * 0.7, lose * 0.6);
@@ -199,9 +199,10 @@ export async function createScene(canvas, light, onProgress) {
   return {
     frame, resize, pace, renderer, cam, setTeam, v,
     kick(e) {
+      if (e.type === 'heave') v.heave = 1;
       if (e.gain > 0) { v.hit = { perfect: 1, start: 0.7, break: 1.25 }[e.type] ?? 0.55; v.shake = v.hit * 1.2; kickDust(own, -1, e.type === 'break' ? 26 : 12, 1.5); kickDust(foe, 1, e.type === 'break' ? 26 : 8, 1.3); }
       if (e.type === 'slip') { v.shake = 0.9; kickDust(own, -1, 22, 1.6); } if (e.type === 'surge') { v.shake = 0.8; kickDust(foe, 1, 18, 1.6); }
     },
-    reset() { for (const k of ['hit', 'fall', 'over', 'shake', 'slack', 'slackV', 'own', 'camZ', 'near', 'surge', 'brk', 'down']) v[k] = 0; },
+    reset() { for (const k of ['hit', 'fall', 'over', 'shake', 'slack', 'slackV', 'own', 'camZ', 'near', 'surge', 'brk', 'down', 'low', 'heave']) v[k] = 0; },
   };
 }

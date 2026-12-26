@@ -8,7 +8,7 @@
 
 ## 手元で動かす
 
-ビルドは不要。
+Web 版はビルド不要。
 
     npm start        # http://localhost:8080
     npm test         # 勝ち負けの釣り合いと、20言語の文言の確認
@@ -30,6 +30,35 @@
 ## 公開
 
 `main` に push すると GitHub Pages に出る（Settings → Pages → `main` / `/ (root)`）。
+
+## Android アプリ
+
+[Capacitor](https://capacitorjs.com/) でゲームを丸ごと同梱する（通信なしでも遊べる）。アプリ ID は `jp.techgym.tsunahiki`（Google Play に一度出すと変えられない）。縦画面固定、全画面、遊んでいる間は画面が消えない。
+
+- 動作確認用 APK：https://github.com/techgymjp/tsunahiki/releases/tag/android-latest （直接：https://github.com/techgymjp/tsunahiki/releases/latest/download/tsunahiki.apk ）
+
+<img src="docs/apk-qr.png" alt="APK のページの QR コード" width="180">
+
+- 作り方：`main` に push すると `.github/workflows/android.yml` が APK を作り、上のページに載せる。GitHub Secrets に署名鍵が4つそろっていれば、Google Play 用の `tsunahiki-release-aab` も Artifacts に出る
+- 手元で作る時：`npm ci` → `npm run android:sync` → `npm run android:open`
+- 戻るボタン：試合中は一時停止、題名と結果では終了。ほかのアプリに移ると自動で止まる
+- 版の番号とプライバシーポリシーは「遊び方」の一番下
+- ストアの文と画像：`docs/store/`
+
+### 広告（AdMob。アプリだけ。Web 版には出ない）
+
+| 種類 | 出る場面 |
+|---|---|
+| バナー | 題名、遊び方、一時停止、結果。試合中は出ない |
+| 全画面 | 始める、題名に戻る、一時停止から再開、もう1回（次の相手） |
+| リワード | 2本取られて負けが決まった時、その1本をやり直す（1試合1回。結果とシェアに「やり直し1回」と出る） |
+
+- 広告ユニット ID は `src/app.js` の `production`、アプリ ID は `android/app/src/main/res/values/strings.xml` の `admob_app_id`。**今はどちらも仮**（本番用の ID が空の間、AAB では広告が出ない）
+- APK は常にテスト広告。本番の広告を自分で触らない
+
+## ライセンス
+
+著作権はテックジム株式会社に帰属。許可なく複製、改変、再配布、アプリやサイトとしての公開はできない（受講生の学習目的は可）。詳しくは `LICENSE`。下の「使っているもの」は、それぞれのライセンスに従う。
 
 ## 使っているもの
 

@@ -1,1 +1,25 @@
-{ "name": "tsunahiki", "private": true, "type": "module", "scripts": { "test": "node test/balance.mjs && node test/duel.mjs && node test/i18n.mjs", "start": "python3 -m http.server 8080" } }
+{
+  "name": "tsunahiki",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "綱引き（Web / Android）",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node test/balance.mjs && node test/duel.mjs && node test/i18n.mjs",
+    "build": "node scripts/build-web.js",
+    "build:app": "node scripts/build-web.js --app",
+    "android:sync": "npm run build:app && npx cap sync android",
+    "android:open": "npx cap open android"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "^8.2.1",
+    "@capacitor/android": "8.5.2",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.5.2",
+    "@capacitor/share": "8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.5.2"
+  }
+}

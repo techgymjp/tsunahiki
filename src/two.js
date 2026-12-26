@@ -5,7 +5,7 @@ import { createDuel, heave, lower, press, release, step } from './duel.js';
 const STEP = 1 / 120, ACT = { down: press, up: release, low: (m, i) => lower(m, i, true), mid: (m, i) => lower(m, i, false), heave };
 const KEYS = { KeyF: [0, 'down'], KeyR: [0, 'heave'], KeyV: [0, 'low'], KeyJ: [1, 'down'], KeyU: [1, 'heave'], KeyM: [1, 'low'] };
 
-export function createTwo({ audio, text, fit, onHome, onShare, touch }) {
+export function createTwo({ audio, text, fit, onHome, onShare, onPhase, touch, via }) {
   const $ = id => document.getElementById(id), root = $('duel'), T = () => text();
   const half = [0, 1].map(i => {
     const e = document.createElement('div'); e.className = 'half h' + i;
@@ -17,7 +17,7 @@ export function createTwo({ audio, text, fit, onHome, onShare, touch }) {
   const tall = () => innerHeight >= innerWidth, sideOf = e => tall() ? (e.clientY < innerHeight / 2 ? 1 : 0) : (e.clientX < innerWidth / 2 ? 0 : 1);
 
   function pips() { half.forEach((h, i) => [[h.us, won[i]], [h.foe, won[1 - i]]].forEach(([el, n]) => el.replaceChildren(...Array.from({ length: CFG.boutsToWin }, (_, k) => { const x = document.createElement('i'); if (k < n) x.className = 'on'; return x; })))); }
-  function setPhase(p) { phase = p; root.dataset.phase = p; }
+  function setPhase(p) { phase = p; root.dataset.phase = p; onPhase(); }
   function open(sc) {
     scene = sc; won = [0, 0]; ok = [false, false]; m = createDuel(CFG); m.t = -9; queue.length = 0; ptr.fill(null); keyOn.clear(); scene.reset(); pips(); words(); setPhase('ready');
   }
@@ -96,6 +96,7 @@ export function createTwo({ audio, text, fit, onHome, onShare, touch }) {
     audio.strain(pulling ? 0.45 : 0); audio.crowd(live ? hot ? 0.4 : 0.2 : m.over ? 0.35 : 0); audio.bgm(phase === 'play' ? 0.24 : 0.20, live ? 0.17 : phase === 'play' ? 0 : 0.30, hot ? 0.42 : 0);
     hud(); scene.frameDuel(m, dt);
   }
-  $('dAgain').onclick = () => { won = [0, 0]; bout(); }; $('dBack').onclick = () => onHome(); $('dShare').onclick = () => onShare(resultText, $('dShare'));
-  return { open, close() { setPhase('off'); audio.strain(0); }, words, down, move, up, key, letGo, frame, get m() { return m; }, get won() { return won; }, get phase() { return phase; }, get resultText() { return resultText; } };
+  $('dAgain').onclick = () => via(() => { won = [0, 0]; bout(); }); $('dBack').onclick = () => via(onHome); $('dShare').onclick = () => onShare(resultText, $('dShare'));
+  function resume() { letGo(); clock = performance.now(); }
+  return { open, resume, get live() { return phase === 'play' && !m.over; }, close() { setPhase('off'); audio.strain(0); }, words, down, move, up, key, letGo, frame, get m() { return m; }, get won() { return won; }, get phase() { return phase; }, get resultText() { return resultText; } };
 }

@@ -3,13 +3,14 @@ import { createMatch, heave, lower, press, release, step, stepFoe, surgingNow } 
 import { createScene } from './scene.js';
 import { createAudio } from './audio.js';
 import { createTwo } from './two.js';
+import { createApp } from './app.js';
 import { LANGS, TEXT, isRtl, pickLang } from './i18n.js';
 
 const SHARE_URL = 'https://techgymjp.github.io/tsunahiki/';
 const $ = id => document.getElementById(id);
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
-const touch = matchMedia('(pointer: coarse)').matches || !matchMedia('(any-hover: hover)').matches;
-document.body.classList.toggle('touch', touch);
+const app = createApp({ sound: on => audio.sleep(!on) }), touch = app.native || matchMedia('(pointer: coarse)').matches || !matchMedia('(any-hover: hover)').matches;
+document.body.classList.toggle('touch', touch); document.body.classList.toggle('app', app.native);
 
 // ---- 言葉 ----
 let two = null, lang = pickLang(store.get('tsunahiki.lang'), navigator.languages || [navigator.language]), T = TEXT[lang], ready = false;
@@ -20,6 +21,7 @@ function setLang(code) {
   document.documentElement.lang = code; document.documentElement.dir = isRtl(code) ? 'rtl' : 'ltr';
   document.title = T.title; $('lang').value = code;
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = T[e.dataset.t]; });
+  $('privacy').href = `https://techgym.jp/privacy-policy${code === 'ja' ? '' : '-en'}/`;
   $('play').textContent = ready ? T.play : T.loading; names(); two?.words();
 }
 $('lang').onchange = e => { setLang(e.target.value); store.set('tsunahiki.lang', e.target.value); };
@@ -39,11 +41,12 @@ function names() { $('foeName').textContent = foeName(); }
 const dayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 // ---- 画面の切り替え ----
-let scene = null, view = 'title', m = createMatch(CFG, OPPONENTS[0]), clock = 0, overAt = 0, resultText = '';
+let paused = false, asking = 0, scene = null, view = 'title', m = createMatch(CFG, OPPONENTS[0]), clock = 0, overAt = 0, resultText = '';
 const queue = [];
-function show(name) { view = name; document.body.dataset.view = name; }
+function show(name) { view = name; document.body.dataset.view = name; adBar(); }
+const adBar = () => app.banner(paused || view === 'title' || view === 'how' || view === 'result' || view === 'duel' && two?.phase === 'end');
 function startTour(i, day = '') {
-  audio.unlock(); tour = { stage: i, day, opp: day ? dailyOpponent(day) : OPPONENTS[i], won: 0, lost: 0, perfects: 0, delays: [], comeback: 0 };
+  audio.unlock(); tour = { stage: i, day, opp: day ? dailyOpponent(day) : OPPONENTS[i], won: 0, lost: 0, perfects: 0, delays: [], comeback: 0, redo: 0 };
   scene.setTeam(tour.opp); names(); startBout();
 }
 // 今日の相手：1日1回。終わっていたら、その日の結果を見せる
@@ -53,7 +56,7 @@ function startToday() {
   tour = { ...old, opp: dailyOpponent(day) }; m = createMatch(CFG, tour.opp); m.over = true; m.result = tour.won > tour.lost ? 'win' : 'lose'; m.t = 1; scene.setTeam(tour.opp); scene.reset(); names(); showResult();
 }
 function startBout() {
-  const k = tour.won + tour.lost;
+  const k = tour.won + tour.lost; tour.before = { perfects: tour.perfects, delays: [...tour.delays], comeback: tour.comeback };
   m = createMatch(CFG, tour.opp, k ? CFG.callBeatNext : CFG.callBeat); m.t -= k ? 0.4 : 1.1;
   queue.length = 0; pointer = null; keyDown = false; clock = performance.now(); overAt = 0; scene.reset(); hud(true); pips(); show('play');
   $('say').textContent = $('call').textContent = '';
@@ -64,13 +67,26 @@ function pips() {
   for (const [id, n] of [['pipUs', tour.won], ['pipFoe', tour.lost]]) $(id).replaceChildren(...Array.from({ length: CFG.boutsToWin }, (_, i) => { const e = document.createElement('i'); if (i < n) e.className = 'on'; return e; }));
 }
 function title() { if (view === 'duel') { two.close(); scene?.endDuel(); } tour = null; m = createMatch(CFG, OPPONENTS[0]); scene?.setTeam(OPPONENTS[0]); scene?.reset(); names(); show('title'); }
-two = createTwo({ audio, text: () => T, fit, touch, onHome: title, onShare: shareText });
-$('two').onclick = () => { audio.unlock(); tour = null; scene.setTeam(OPPONENTS[0]); two.open(scene); show('duel'); };
-$('play').onclick = () => startTour(stage);
-$('again').onclick = () => startTour(stage);
-$('today').onclick = startToday;
+two = createTwo({ audio, text: () => T, fit, touch, onHome: title, onShare: shareText, onPhase: () => adBar(), via: app.via });
+$('two').onclick = () => app.via(() => { audio.unlock(); tour = null; scene.setTeam(OPPONENTS[0]); show('duel'); two.open(scene); });
+$('play').onclick = () => app.via(() => startTour(stage));
+$('again').onclick = () => app.via(() => startTour(stage));
+$('today').onclick = () => app.via(startToday);
 $('how').onclick = () => { show('how'); $('howto').scrollTop = 0; $('back').focus({ preventScroll: true }); };
-$('back').onclick = $('home').onclick = title;
+$('back').onclick = $('home').onclick = () => app.via(title);
+
+// ---- 一時停止：戻るボタン、Esc、ほかの画面へ移った時 ----
+function setPause(on) { paused = on; document.body.toggleAttribute('data-paused', on); audio.sleep(on); if (!on) { two.resume(); last = clock = performance.now(); } adBar(); }
+function pause() { if (paused || !(view === 'play' && !m.over || view === 'duel' && two.live)) return; letGo(); setPause(true); }
+const resume = () => app.via(() => setPause(false)), quit = () => app.via(() => { setPause(false); title(); });
+$('resume').onclick = resume; $('quit').onclick = quit;
+app.onBack(() => { if (asking) return endAsk(); if (paused) return quit(); if (view === 'play' || view === 'duel' && two.phase === 'play') return pause(); if (view === 'title' || view === 'result') return app.exit(); app.via(title); });
+app.whenPrivacy(on => { $('adset').hidden = !on; }); $('adset').onclick = app.openPrivacy; $('ver').textContent = app.version;
+
+// ---- 負けが決まった1本を、広告を見てやり直す（アプリだけ。1試合に1回） ----
+function endAsk(done = showResult) { clearTimeout(asking); asking = 0; document.body.removeAttribute('data-ask'); done(); }
+function askRedo() { overAt = 0; document.body.setAttribute('data-ask', ''); asking = setTimeout(endAsk, 6000); }
+$('redoGo').onclick = () => { if (asking) endAsk(async () => { if (!await app.reward()) return showResult(); tour.lost--; Object.assign(tour, tour.before); tour.redo++; startBout(); }); };
 
 // ---- 指1本 ----
 let pointer = null, keyDown = false, baseY = 0, isLow = false;
@@ -91,6 +107,7 @@ addEventListener('pointermove', e => {
 const up = e => { two.up(e); if (e.pointerId === pointer) { pointer = null; put('up', e); } };
 addEventListener('pointerup', up); addEventListener('pointercancel', up);
 addEventListener('keydown', e => {
+  if (e.code === 'Escape' && !e.repeat) return paused ? resume() : pause(); if (paused) return;
   if (view === 'duel') return two.key(e, true);
   if (view === 'play' && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) { e.preventDefault(); if (!e.repeat) put(e.code === 'ArrowUp' ? 'heave' : 'low', e); return; }
   if (e.code !== 'Space' || view !== 'play') return;
@@ -99,7 +116,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (view === 'duel') return two.key(e, false); if (e.code === 'ArrowDown' && view === 'play') put('mid', e); if (e.code === 'Space' && keyDown) { e.preventDefault(); keyDown = false; put('up', e); } });
 const letGo = () => { two.letGo(); if (pointer !== null || keyDown) { pointer = null; keyDown = false; put('up'); } };
 addEventListener('blur', letGo);
-document.addEventListener('visibilitychange', () => { letGo(); audio.sleep(document.hidden); last = clock = performance.now(); });
+document.addEventListener('visibilitychange', () => { letGo(); if (document.hidden) pause(); audio.sleep(document.hidden || paused || app.showing); last = clock = performance.now(); });
 document.addEventListener('contextmenu', e => { if (view === 'play' || view === 'duel') e.preventDefault(); });
 document.addEventListener('touchmove', e => { if (view === 'play' || view === 'duel') e.preventDefault(); }, { passive: false });
 addEventListener('resize', () => scene?.resize());
@@ -159,25 +176,27 @@ function boutOver(result) {
   say(win ? T.took : T.lost, win ? 'perfect' : 'bad'); if (m.comeback) banner(fill(T.comeback, { c: m.comeback }), 'gold');
 }
 function afterBout() {
-  if (tour.won < CFG.boutsToWin && tour.lost < CFG.boutsToWin) startBout(); else showResult();
+  if (tour.won < CFG.boutsToWin && tour.lost < CFG.boutsToWin) startBout(); else if (tour.lost > tour.won && !tour.redo && app.canReward) askRedo(); else showResult();
 }
 function showResult() {
   const win = tour.won > tour.lost, final = win && !tour.day && tour.stage === OPPONENTS.length - 1;
-  if (tour.day) store.set('tsunahiki.today', JSON.stringify({ stage: 0, day: tour.day, won: tour.won, lost: tour.lost, perfects: tour.perfects, delays: tour.delays, comeback: tour.comeback }));
+  if (tour.day) store.set('tsunahiki.today', JSON.stringify({ stage: 0, day: tour.day, won: tour.won, lost: tour.lost, perfects: tour.perfects, delays: tour.delays, comeback: tour.comeback, redo: tour.redo }));
   else if (win) { stage = final ? 0 : tour.stage + 1; store.set('tsunahiki.stage', stage); }
   const verdict = final ? T.champ : win ? T.win : T.lose, back = win && tour.comeback ? fill(T.comeback, { c: tour.comeback }) : '';
   $('verdict').textContent = verdict; $('result').dataset.result = win ? 'win' : 'lose';
   $('st0').textContent = back; $('st0').hidden = !back;
   $('st1').textContent = `${foeName()}${tour.day ? ' ' + tour.day.slice(5).replace('-', '/') : ''}  ${tour.won} – ${tour.lost}`;
-  $('st2').textContent = fill(T.statPerfect, { n: tour.perfects });
+  const redone = tour.redo ? fill(T.redoN, { n: tour.redo }) : '';
+  $('st2').textContent = [fill(T.statPerfect, { n: tour.perfects }), redone].filter(Boolean).join(' / ');
   const d = tour.delays; $('st3').hidden = !d.length;
   if (d.length) $('st3').textContent = fill(T.statDelay, { s: (d.reduce((a, b) => a + b, 0) / d.length).toFixed(2) });
   $('again').textContent = tour.day ? T.play : win && !final ? `${T.next}: ${rival(stage)}` : T.again;
-  resultText = [`${T.title} – ${foeName()}${tour.day ? ' ' + tour.day.replaceAll('-', '/') : ''} ${tour.won}–${tour.lost} ${verdict}`, back, fill(T.statPerfect, { n: tour.perfects }), '#techgym'].filter(Boolean).join('\n');
+  resultText = [`${T.title} – ${foeName()}${tour.day ? ' ' + tour.day.replaceAll('-', '/') : ''} ${tour.won}–${tour.lost} ${verdict}`, back, fill(T.statPerfect, { n: tour.perfects }), redone, '#techgym'].filter(Boolean).join('\n');
   $('share').textContent = T.share; show('result'); if (final) audio.play('roar');
 }
 $('share').onclick = () => shareText(resultText, $('share'));
 async function shareText(body, button) {
+  if (app.share) { try { await app.share({ text: body, url: SHARE_URL }); } catch {} return; }
   if (touch && navigator.share) {
     try { await navigator.share({ text: body, url: SHARE_URL }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
@@ -202,7 +221,7 @@ function advance(now) {
 let shouted = -1, beatAt = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  if (document.hidden || !scene) return;
+  if (document.hidden || paused || !scene) return;
   if (view !== 'play' && !(view === 'duel' && two.phase === 'play') && touch && now - last < 30) return;         // 試合の外では、描く回数を半分に
   const dt = Math.max(0, (now - last) / 1000); last = now;
   if (view === 'duel') { scene.pace(dt * 1000); two.frame(now, dt); return; }
@@ -222,11 +241,11 @@ function loop(now) {
   scene.frame(m, dt, view);
 }
 
-for (const t of ['pointerup', 'click', 'keydown']) addEventListener(t, () => audio.unlock());   // 最初に触った時から曲が鳴る
+for (const t of ['pointerup', 'click', 'keydown']) addEventListener(t, () => { if (!paused) audio.unlock(); });   // 最初に触った時から曲が鳴る
 setLang(lang); show('title');
 let pct = 0;
 Promise.all([createScene($('c'), touch, v => { pct = Math.max(pct, Math.round(v * 100)); $('play').textContent = `${T.loading} ${pct}%`; }), audio.ready]).then(([sc]) => {
   scene = sc; scene.setTeam(OPPONENTS[0]); ready = true; last = performance.now(); requestAnimationFrame(loop);
   document.body.classList.add('ready'); $('play').disabled = $('today').disabled = $('two').disabled = false; $('play').textContent = T.play;
 }).catch(e => { console.error(e); $('play').textContent = '↻'; $('play').disabled = false; $('play').onclick = () => location.reload(); });
-if (/[?&]test\b/.test(location.search)) window.game = { get m() { return m; }, set m(x) { m = x; }, get tour() { return tour; }, get view() { return view; }, get scene() { return scene; }, two, audio, setLang, startTour, startToday, fit, get resultText() { return resultText; } };
+/* @web-only */ if (/[?&]test\b/.test(location.search)) window.game = { get m() { return m; }, set m(x) { m = x; }, get tour() { return tour; }, get view() { return view; }, get scene() { return scene; }, two, app, pause, audio, setLang, startTour, startToday, fit, get resultText() { return resultText; } };

@@ -1,0 +1,6 @@
+{
+  "appId": "jp.techgym.tsunahiki",
+  "appName": "綱引き",
+  "webDir": "www",
+  "android": { "backgroundColor": "#8fb4d8" }
+}

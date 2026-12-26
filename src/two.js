@@ -13,11 +13,11 @@ export function createTwo({ audio, text, fit, onHome, onShare, onPhase, touch, v
     root.prepend(e); const q = c => e.querySelector(c);
     return { e, us: q('.us'), foe: q('.foe'), time: q('.time'), mark: q('.track em'), breath: q('.breath'), fill: q('.breath em'), call: q('.call'), say: q('.say'), ready: q('.ready'), tip: q('.tip'), keys: q('.keys'), ok: q('.ready b'), end: q('.end') };
   });
-  let m = createDuel(CFG), phase = 'off', won = [0, 0], ok = [false, false], clock = 0, overAt = 0, scene = null, resultText = ''; const queue = [], ptr = [null, null], keyOn = new Set();
+  let m = createDuel(CFG), phase = 'off', won = [0, 0], ok = [false, false], clock = 0, overAt = 0, armAt = 0, scene = null, resultText = ''; const queue = [], ptr = [null, null], keyOn = new Set();
   const tall = () => innerHeight >= innerWidth, sideOf = e => tall() ? (e.clientY < innerHeight / 2 ? 1 : 0) : (e.clientX < innerWidth / 2 ? 0 : 1);
 
   function pips() { half.forEach((h, i) => [[h.us, won[i]], [h.foe, won[1 - i]]].forEach(([el, n]) => el.replaceChildren(...Array.from({ length: CFG.boutsToWin }, (_, k) => { const x = document.createElement('i'); if (k < n) x.className = 'on'; return x; })))); }
-  function setPhase(p) { phase = p; root.dataset.phase = p; onPhase(); }
+  function setPhase(p) { phase = p; root.dataset.phase = p; armAt = performance.now() + 1500; root.toggleAttribute('data-wait', p === 'end'); onPhase(); }
   function open(sc) {
     scene = sc; won = [0, 0]; ok = [false, false]; m = createDuel(CFG); m.t = -9; queue.length = 0; ptr.fill(null); keyOn.clear(); scene.reset(); pips(); words(); setPhase('ready');
   }
@@ -30,6 +30,7 @@ export function createTwo({ audio, text, fit, onHome, onShare, onPhase, touch, v
   // ---- 指。画面の半分ごとに1本ずつ ----
   const put = (i, type, e) => queue.push({ i, type, at: Math.min(e?.timeStamp || performance.now(), performance.now()) });
   function down(e) {
+    if (phase === 'end') armAt = Math.max(armAt, performance.now() + 700);          // まだ押している間は、ボタンを出さない
     if (phase === 'off' || phase === 'end') return; const i = sideOf(e); e.preventDefault(); audio.unlock();
     if (phase === 'ready') return touchReady(i);
     if (ptr[i]) return; ptr[i] = { id: e.pointerId, y: e.clientY, low: false, dir: i && tall() ? -1 : 1 }; put(i, 'down', e);
@@ -92,11 +93,13 @@ export function createTwo({ audio, text, fit, onHome, onShare, onPhase, touch, v
       while (m.events.length) onEvent(m.events.shift());
       if (overAt && now - overAt > 1900) after();
     }
+    if (phase === 'end' && !ptr[0] && !ptr[1] && performance.now() > armAt) root.removeAttribute('data-wait');
     const live = phase === 'play' && !m.over && m.t >= 0, pulling = live && m.p[0].held && m.p[1].held, hot = live && (m.last || m.brink[0] || m.brink[1]);
     audio.strain(pulling ? 0.45 : 0); audio.crowd(live ? hot ? 0.4 : 0.2 : m.over ? 0.35 : 0); audio.bgm(phase === 'play' ? 0.24 : 0.20, live ? 0.17 : phase === 'play' ? 0 : 0.30, hot ? 0.42 : 0);
     hud(); scene.frameDuel(m, dt);
   }
   $('dAgain').onclick = () => via(() => { won = [0, 0]; bout(); }); $('dBack').onclick = () => via(onHome); $('dShare').onclick = () => onShare(resultText, $('dShare'));
-  function resume() { letGo(); clock = performance.now(); }
+  // 止めた時の指はなかったことにし、先に触ったほうが得をしないようにする
+  function resume() { ptr.fill(null); keyOn.clear(); queue.length = 0; [0, 1].forEach(i => { release(m, i); m.p[i].hit = true; }); clock = performance.now(); }
   return { open, resume, get live() { return phase === 'play' && !m.over; }, close() { setPhase('off'); audio.strain(0); }, words, down, move, up, key, letGo, frame, get m() { return m; }, get won() { return won; }, get phase() { return phase; }, get resultText() { return resultText; } };
 }

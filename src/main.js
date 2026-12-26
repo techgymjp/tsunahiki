@@ -22,7 +22,7 @@ function setLang(code) {
   document.title = T.title; $('lang').value = code;
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = T[e.dataset.t]; });
   $('privacy').href = `https://techgym.jp/privacy-policy${code === 'ja' ? '' : '-en'}/`;
-  $('play').textContent = ready ? T.play : T.loading; names(); two?.words();
+  $('hold').setAttribute('aria-label', T.pause); $('play').textContent = ready ? T.play : T.loading; names(); two?.words();
 }
 $('lang').onchange = e => { setLang(e.target.value); store.set('tsunahiki.lang', e.target.value); };
 
@@ -41,7 +41,7 @@ function names() { $('foeName').textContent = foeName(); }
 const dayOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 // ---- 画面の切り替え ----
-let paused = false, asking = 0, scene = null, view = 'title', m = createMatch(CFG, OPPONENTS[0]), clock = 0, overAt = 0, resultText = '';
+let paused = false, asking = 0, scene = null, view = 'title', m = createMatch(CFG, OPPONENTS[0]), clock = 0, overAt = 0, savedAt = 0, again = false, resultText = '';
 const queue = [];
 function show(name) { view = name; document.body.dataset.view = name; adBar(); }
 const adBar = () => app.banner(paused || view === 'title' || view === 'how' || view === 'result' || view === 'duel' && two?.phase === 'end');
@@ -49,17 +49,25 @@ function startTour(i, day = '') {
   audio.unlock(); tour = { stage: i, day, opp: day ? dailyOpponent(day) : OPPONENTS[i], won: 0, lost: 0, perfects: 0, delays: [], comeback: 0, redo: 0 };
   scene.setTeam(tour.opp); names(); startBout();
 }
-// 今日の相手：1日1回。終わっていたら、その日の結果を見せる
+// 今日の相手：1日1回。途中でやめたら続きから、終わっていたらその日の結果を見せる
+function saveToday() {
+  if (!tour?.day) return; const { cfg, opp, events, ...rest } = m, { opp: _, ...t } = tour;
+  store.set('tsunahiki.today', JSON.stringify({ ...t, m: view === 'play' && !m.over ? rest : null })); savedAt = performance.now();
+}
 function startToday() {
   const day = dayOf(new Date()); let old = null; try { old = JSON.parse(store.get('tsunahiki.today')); } catch {}
   if (old?.day !== day) return startTour(0, day);
-  tour = { ...old, opp: dailyOpponent(day) }; m = createMatch(CFG, tour.opp); m.over = true; m.result = tour.won > tour.lost ? 'win' : 'lose'; m.t = 1; scene.setTeam(tour.opp); scene.reset(); names(); showResult();
+  const { m: rest, ...t } = old; tour = { ...t, opp: dailyOpponent(day) }; scene.setTeam(tour.opp); names();
+  if (Math.max(tour.won, tour.lost) < CFG.boutsToWin) { audio.unlock(); return startBout(rest); }
+  m = createMatch(CFG, tour.opp); m.over = true; m.result = tour.won > tour.lost ? 'win' : 'lose'; m.t = 1; scene.reset(); showResult();
 }
-function startBout() {
-  const k = tour.won + tour.lost; tour.before = { perfects: tour.perfects, delays: [...tour.delays], comeback: tour.comeback };
+function startBout(rest) {
+  const k = tour.won + tour.lost; if (!rest) tour.before = { perfects: tour.perfects, delays: [...tour.delays], comeback: tour.comeback };
   m = createMatch(CFG, tour.opp, k ? CFG.callBeatNext : CFG.callBeat); m.t -= k ? 0.4 : 1.1;
+  if (rest) { Object.assign(m, rest); release(m); }
   queue.length = 0; pointer = null; keyDown = false; clock = performance.now(); overAt = 0; scene.reset(); hud(true); pips(); show('play');
-  $('say').textContent = $('call').textContent = '';
+  $('say').textContent = $('call').textContent = ''; saveToday();
+  if (rest) { for (let i = 0; i < 10; i++) scene.frame(m, 0.1, 'play'); setPause(true); again = true; return; }   // 続きは、止めた画面から始める
   $('vsName').textContent = foeName(); fit($('vsName')); $('vsRound').textContent = fill(T.round, { k: k + 1 });
   $('vs').animate([{ opacity: 0, translate: '0 14px' }, { opacity: 1, translate: '0 0', offset: 0.15 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }], { duration: k ? 1000 : 1600, fill: 'both' });
 }
@@ -77,8 +85,9 @@ $('back').onclick = $('home').onclick = () => app.via(title);
 
 // ---- 一時停止：戻るボタン、Esc、ほかの画面へ移った時 ----
 function setPause(on) { paused = on; document.body.toggleAttribute('data-paused', on); audio.sleep(on); if (!on) { two.resume(); last = clock = performance.now(); } adBar(); }
-function pause() { if (paused || !(view === 'play' && !m.over || view === 'duel' && two.live)) return; letGo(); setPause(true); }
-const resume = () => app.via(() => setPause(false)), quit = () => app.via(() => { setPause(false); title(); });
+function pause() { if (paused || !(view === 'play' && !m.over || view === 'duel' && two.live)) return; letGo(); saveToday(); setPause(true); }
+const resume = () => { if (again) { again = false; return setPause(false); } app.via(() => setPause(false)); }, quit = () => app.via(() => { again = false; saveToday(); setPause(false); title(); });
+$('hold').onclick = () => { $('hold').blur(); pause(); };
 $('resume').onclick = resume; $('quit').onclick = quit;
 app.onBack(() => { if (asking) return endAsk(); if (paused) return quit(); if (view === 'play' || view === 'duel' && two.phase === 'play') return pause(); if (view === 'title' || view === 'result') return app.exit(); app.via(title); });
 app.whenPrivacy(on => { $('adset').hidden = !on; }); $('adset').onclick = app.openPrivacy; $('ver').textContent = app.version;
@@ -116,7 +125,8 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { if (view === 'duel') return two.key(e, false); if (e.code === 'ArrowDown' && view === 'play') put('mid', e); if (e.code === 'Space' && keyDown) { e.preventDefault(); keyDown = false; put('up', e); } });
 const letGo = () => { two.letGo(); if (pointer !== null || keyDown) { pointer = null; keyDown = false; put('up'); } };
 addEventListener('blur', letGo);
-document.addEventListener('visibilitychange', () => { letGo(); if (document.hidden) pause(); audio.sleep(document.hidden || paused || app.showing); last = clock = performance.now(); });
+addEventListener('pagehide', () => { if (view === 'play') saveToday(); });
+document.addEventListener('visibilitychange', () => { letGo(); if (document.hidden) { if (view === 'play') saveToday(); pause(); } audio.sleep(document.hidden || paused || app.showing); last = clock = performance.now(); });
 document.addEventListener('contextmenu', e => { if (view === 'play' || view === 'duel') e.preventDefault(); });
 document.addEventListener('touchmove', e => { if (view === 'play' || view === 'duel') e.preventDefault(); }, { passive: false });
 addEventListener('resize', () => scene?.resize());
@@ -172,7 +182,7 @@ function banner(msg, cls) { const b = $('banner'); b.textContent = msg; b.classN
 function boutOver(result) {
   const win = result === 'win'; overAt = performance.now(); win ? tour.won++ : tour.lost++; pips();
   tour.perfects += m.perfects; tour.delays.push(...m.delays); if (m.comeback) tour.comeback = tour.comeback ? Math.min(tour.comeback, m.comeback) : m.comeback;
-  audio.play(win ? 'win' : 'lose'); audio.play(win ? 'roar' : 'drum'); $('call').textContent = '';
+  saveToday(); audio.play(win ? 'win' : 'lose'); audio.play(win ? 'roar' : 'drum'); $('call').textContent = '';
   say(win ? T.took : T.lost, win ? 'perfect' : 'bad'); if (m.comeback) banner(fill(T.comeback, { c: m.comeback }), 'gold');
 }
 function afterBout() {
@@ -180,8 +190,7 @@ function afterBout() {
 }
 function showResult() {
   const win = tour.won > tour.lost, final = win && !tour.day && tour.stage === OPPONENTS.length - 1;
-  if (tour.day) store.set('tsunahiki.today', JSON.stringify({ stage: 0, day: tour.day, won: tour.won, lost: tour.lost, perfects: tour.perfects, delays: tour.delays, comeback: tour.comeback, redo: tour.redo }));
-  else if (win) { stage = final ? 0 : tour.stage + 1; store.set('tsunahiki.stage', stage); }
+  if (tour.day) saveToday(); else if (win) { stage = final ? 0 : tour.stage + 1; store.set('tsunahiki.stage', stage); }
   const verdict = final ? T.champ : win ? T.win : T.lose, back = win && tour.comeback ? fill(T.comeback, { c: tour.comeback }) : '';
   $('verdict').textContent = verdict; $('result').dataset.result = win ? 'win' : 'lose';
   $('st0').textContent = back; $('st0').hidden = !back;
@@ -226,7 +235,7 @@ function loop(now) {
   const dt = Math.max(0, (now - last) / 1000); last = now;
   if (view === 'duel') { scene.pace(dt * 1000); two.frame(now, dt); return; }
   if (view === 'play') {
-    advance(performance.now()); hud(); scene.pace(dt * 1000);
+    advance(performance.now()); hud(); if (tour.day && !m.over && now - savedAt > 500) saveToday(); scene.pace(dt * 1000);
     const f = m.foe, live = !m.over && m.t >= 0, quiet = live && f.inhaling && !f.broken;
     audio.strain(!live || quiet ? 0 : surgingNow(m) ? 0.8 : 0.45);  // 吸う間だけ静かになる
     const hot = m.brink || m.last || surgingNow(m); audio.bgm(quiet ? 0 : m.over ? 0.12 : 0.30, quiet || !live ? 0 : 0.17, !live || quiet ? 0 : hot ? 0.42 : 0);

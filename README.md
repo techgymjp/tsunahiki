@@ -41,7 +41,7 @@ Web 版はビルド不要。
 
 - 作り方：`main` に push すると `.github/workflows/android.yml` が APK を作り、上のページに載せる。GitHub Secrets に署名鍵が4つそろっていれば、Google Play 用の `tsunahiki-release-aab` も Artifacts に出る
 - 手元で作る時：`npm ci` → `npm run android:sync` → `npm run android:open`
-- 戻るボタン：試合中は一時停止、題名と結果では終了。ほかのアプリに移ると自動で止まる
+- 戻るボタン：試合中は一時停止（画面右上のボタンでも止められる）、題名と結果では終了。ほかのアプリに移ると自動で止まる
 - 版の番号とプライバシーポリシーは「遊び方」の一番下
 - ストアの文と画像：`docs/store/`
 

@@ -1,35 +1,53 @@
-// 勝負の計算だけ。画面にも時計にも触らないので、node でそのまま試せる。
+// 1本の勝負の計算だけ。画面にも時計にも触らないので、node でそのまま試せる。
 // pos は綱の印の位置。＋が自分の側、−が相手の側。t=0 が「プル」。
+import { FEINT_TIME } from './config.js';
 
-export function createMatch(cfg, opp) {
-  return {
-    cfg, opp,
-    t: -(cfg.callBeat * 3 + cfg.callLead),
+export function createMatch(cfg, opp, beat = cfg.callBeat) {
+  const m = {
+    cfg, opp, beat,
+    t: -(beat * 3 + cfg.callLead),
     pos: 0, pending: 0,          // pending は、これから一気に動く残り
-    breath: 1, held: false,
-    releasedFor: 9, slip: 0,
+    worst: 0,                    // いちばん引かれた位置
+    breath: 1, held: false, releasedFor: 9, slip: 0,
     call: -1, startBonus: false, startUsed: false,
-    lastHitCycle: -1,
+    foe: { inhaling: false, since: 0, n: 0, firm: 0, inhale: 0, feintAt: -1, feint: -1, surging: false, deep: false, broken: 0, hit: false },
+    streak: 0, brink: false, last: false,
     over: false, result: null,
-    perfects: 0, goods: 0, slips: 0, presses: 0,
+    perfects: 0, goods: 0, slips: 0, breaks: 0,
     delays: [],                  // 吸っている間に押した時の、吸い始めからの遅れ
     events: [],
   };
+  beat_(m); return m;
 }
 
-export function opponentAt(m, t = m.t) {
-  const { firm, inhale } = m.opp;
-  if (t < 0) return { inhaling: false, since: 0, cycle: -1, firmProgress: 0 };
-  const cycle = Math.floor(t / (firm + inhale));
-  const p = t - cycle * (firm + inhale);
-  return p < firm
-    ? { inhaling: false, since: p, cycle, firmProgress: p / firm }
-    : { inhaling: true, since: p - firm, cycle, firmProgress: 1 };
+// 次のひと息ぶんを決める
+function beat_(m) {
+  const f = m.foe, o = m.opp, r = o.late && m.pos >= o.late.at ? o.late.rhythm : o.rhythm, b = r[f.n % r.length];
+  [f.firm, f.inhale] = b; f.feintAt = b[2] ?? -1;
+  f.surging = isSurge(o, f.n); f.deep = isSurge(o, f.n + 1); f.since = 0; f.inhaling = false; f.hit = false; f.feint = -1;
+  if (f.surging) f.feintAt = -1;
 }
+const isSurge = (o, n) => n >= o.surge && (n - o.surge) % o.every === 0;
+
+// 相手の間だけを進める（題名の画面の見本にも使う）
+export function stepFoe(m, dt) {
+  const f = m.foe;
+  if (f.broken > 0) { f.broken = Math.max(0, f.broken - dt); return; }
+  const was = f.since; f.since += dt;
+  if (!f.inhaling) {
+    if (f.surging && was === 0) m.events.push({ type: 'surge' });
+    f.feint = f.feintAt >= 0 && f.since >= f.feintAt && f.since < f.feintAt + FEINT_TIME ? f.since - f.feintAt : -1;
+    if (f.since >= f.firm) { f.inhaling = true; f.since -= f.firm; f.feint = -1; }
+  } else if (f.since >= f.inhale) {
+    if (!f.hit) m.streak = 0;                    // 息を1回見のがすと、続きは切れる
+    const rest = f.since - f.inhale; f.n++; beat_(m); if (!f.surging) f.since = rest;
+  }
+}
+export const surgingNow = m => m.foe.surging && !m.foe.inhaling && m.foe.since < m.cfg.surgeTime && !m.foe.broken;
 
 export function press(m) {
   if (m.over || m.held || m.slip > 0) return;
-  const c = m.cfg;
+  const c = m.cfg, f = m.foe;
   m.held = true;
 
   if (m.t < c.startWindow + c.displayLag && !m.startUsed) {
@@ -37,22 +55,24 @@ export function press(m) {
     return;                      // 号令より早い押しは、ただ握っているだけ
   }
 
-  m.presses++;
-  const ready = m.releasedFor >= c.setTime;
-  const o = opponentAt(m);
-  m.breath -= c.pressCost + (o.inhaling ? 0 : c.firmCost);
+  const ready = m.releasedFor >= c.setTime, surge = surgingNow(m);
+  m.breath -= c.pressCost + (f.inhaling || surge || f.broken ? 0 : c.firmCost);
   if (m.breath <= 0) return slipDown(m);
 
-  if (!o.inhaling) { m.events.push({ type: 'firm' }); return; }
-  if (!ready || m.lastHitCycle === o.cycle) { m.events.push({ type: 'weak' }); return; }
-  const d = Math.max(0, o.since - c.displayLag);
-  m.delays.push(d);
-  m.lastHitCycle = o.cycle;
-  if (d <= c.perfectWindow) {
-    m.perfects++; m.pending += c.perfectGain; m.events.push({ type: 'perfect', gain: c.perfectGain });
-  } else if (d <= c.goodWindow) {
-    m.goods++; m.pending += c.goodGain; m.events.push({ type: 'good', gain: c.goodGain });
-  } else m.events.push({ type: 'weak' });
+  if (surge) { m.events.push({ type: 'brace' }); return; }
+  if (f.broken) return;
+  if (!f.inhaling) { m.streak = 0; m.events.push({ type: f.feint >= 0 ? 'fooled' : 'firm' }); return; }
+  if (!ready || f.hit) { m.events.push({ type: 'weak' }); return; }
+  const d = Math.max(0, f.since - c.displayLag);
+  m.delays.push(d); f.hit = true;
+  if (d > c.goodWindow) { m.streak = 0; m.events.push({ type: 'weak' }); return; }
+
+  const perfect = d <= c.perfectWindow, gain = (perfect ? c.perfectGain : c.goodGain) * (m.opp.gain ?? 1) * (m.brink ? c.brinkGain : m.last ? c.lastGain : 1);
+  if (perfect) { m.perfects++; m.streak++; } else { m.goods++; m.streak = 0; }
+  if (m.streak >= c.streakToBreak) {
+    m.streak = 0; m.breaks++; f.broken = c.breakTime; m.pending += gain + c.breakGain * (m.opp.gain ?? 1);
+    m.events.push({ type: 'break', gain: gain + c.breakGain * (m.opp.gain ?? 1) });
+  } else { m.pending += gain; m.events.push({ type: perfect ? 'perfect' : 'good', gain, streak: m.streak }); }
 }
 
 export function release(m) {
@@ -62,7 +82,7 @@ export function release(m) {
 }
 
 function slipDown(m) {
-  m.breath = 0; m.held = false; m.releasedFor = 0;
+  m.breath = 0; m.held = false; m.releasedFor = 0; m.streak = 0;
   m.slip = m.cfg.slipTime; m.slips++;
   m.pending -= m.cfg.slipLoss;
   m.events.push({ type: 'slip', gain: -m.cfg.slipLoss });
@@ -73,7 +93,7 @@ export function step(m, dt) {
   const c = m.cfg;
   m.t += dt;
 
-  const call = Math.min(3, Math.floor(m.t / c.callBeat + 3 + 1e-9));
+  const call = Math.min(3, Math.floor(m.t / m.beat + 3 + 1e-9));
   if (call > m.call && call >= 0) { m.call = call; m.events.push({ type: 'call', index: call }); }
   if (!m.held) m.releasedFor += dt;
   if (m.t < 0) return;
@@ -83,30 +103,38 @@ export function step(m, dt) {
     m.events.push({ type: 'start', gain: c.startGain });
   }
 
-  const o = opponentAt(m);
+  stepFoe(m, dt);
+  const f = m.foe, surge = surgingNow(m), soft = m.brink ? c.brinkDrag : 1;
   let v = 0;
-  if (m.slip > 0) m.slip = Math.max(0, m.slip - dt);
-  else if (m.held) {
-    v = o.inhaling ? c.pullVsInhale : c.pullVsFirm;
+  if (m.held) {
     m.breath -= c.holdDrain * dt;
     if (m.breath <= 0) slipDown(m);
-  } else if (!o.inhaling) v = -c.dragged;
+    v = f.broken ? c.pullVsInhale * 2 : surge ? -c.surgeHeld : f.inhaling ? c.pullVsInhale : c.pullVsFirm;
+  } else if (surge) v = -c.surgeOpen * soft;
+  else if (!f.inhaling && !f.broken && !m.slip) v = -(m.opp.dragged ?? c.dragged) * soft;
+  if (m.slip > 0) m.slip = Math.max(0, m.slip - dt);
 
   if (!m.held && m.releasedFor > c.recoverDelay) m.breath = Math.min(1, m.breath + c.recover * dt);
 
   const jump = m.pending * (1 - Math.exp(-dt / c.moveTau));
   m.pending -= jump;
   m.pos += v * dt + jump;
+  m.worst = Math.min(m.worst, m.pos);
+
+  if (!m.brink && m.pos <= -c.brinkAt) { m.brink = true; m.events.push({ type: 'brink' }); }
+  else if (m.brink && m.pos > -c.brinkAt + 1.2) m.brink = false;
+
+  if (!m.last && m.t >= c.timeLimit - c.lastTime) { m.last = true; m.events.push({ type: 'last' }); }
 
   const lim = c.winDistance;
-  if (m.pos >= lim || m.pos <= -lim) finish(m, m.pos > 0 ? 'win' : 'lose', 'distance');
-  else if (m.t >= c.timeLimit) {
-    finish(m, Math.abs(m.pos) < c.drawMargin ? 'draw' : m.pos > 0 ? 'win' : 'lose', 'time');
-  }
+  if (Math.abs(m.pos) >= lim) finish(m, 'distance');
+  else if (m.t >= c.timeLimit) finish(m, 'time');
 }
 
-function finish(m, result, by) {
-  m.over = true; m.held = false; m.result = result; m.by = by;
+function finish(m, by) {
+  m.over = true; m.held = false; m.by = by;
   m.pos = Math.max(-m.cfg.winDistance, Math.min(m.cfg.winDistance, m.pos));
-  m.events.push({ type: 'over', result });
+  m.result = m.pos > 0 ? 'win' : 'lose';
+  m.comeback = m.result === 'win' && m.worst <= -m.cfg.comebackFrom ? Math.max(1, Math.round((m.cfg.winDistance + m.worst) * 100)) : 0;
+  m.events.push({ type: 'over', result: m.result });
 }

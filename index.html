@@ -13,7 +13,7 @@
 <meta property="og:image" content="https://techgymjp.github.io/tsunahiki/ogp.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="modulepreload" href="src/main.js"><link rel="modulepreload" href="src/scene.js"><link rel="modulepreload" href="src/i18n.js">
+<link rel="modulepreload" href="src/main.js"><link rel="modulepreload" href="src/scene.js"><link rel="modulepreload" href="src/people.js"><link rel="modulepreload" href="src/sim.js"><link rel="modulepreload" href="src/i18n.js">
 <link rel="modulepreload" href="vendor/three.module.min.js"><link rel="modulepreload" href="vendor/three.core.min.js">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -37,23 +37,27 @@
     <li><svg viewBox="0 0 48 48"><circle cx="24" cy="15" r="9"/><path d="M8 42c0-12 6-15 16-15s16 3 16 15M4 26v-10m-3 4 3-4 3 4M44 26v-10m-3 4 3-4 3 4"/></svg><p data-t="h3"></p></li>
     <li><svg viewBox="0 0 48 48"><rect x="4" y="18" width="40" height="14" rx="7" class="open"/><path d="M11 25h4"/></svg><p data-t="h4"></p></li>
     <li><svg viewBox="0 0 48 48"><path d="M3 18h42M24 18v16M10 42h28m-6-5 6 5-6 5"/></svg><p data-t="h5"></p></li>
+    <li><svg viewBox="0 0 48 48"><path d="M10 8v32M20 8l18 16-18 16"/></svg><p data-t="h6"></p></li>
+    <li><svg viewBox="0 0 48 48"><path d="m24 5 5.600 12 13 1.600-9.600 9 2.500 13L24 34l-11.500 6.600 2.500-13-9.600-9 13-1.600z"/></svg><p data-t="h7"></p></li>
     <li class="pc"><svg viewBox="0 0 48 48"><rect x="4" y="16" width="40" height="18" rx="4" class="open"/><path d="M14 28h20"/></svg><p data-t="pc"></p></li>
   </ul>
   <button id="back" class="big" data-t="back"></button>
 </section>
 
 <div id="hud">
-  <div id="top"><b id="time">30</b><span id="left" dir="auto"></span></div>
-  <div id="gauge"><span class="foe" data-t="rival"></span><i id="track"><u></u><em id="mark"></em></i><span class="us" data-t="you"></span></div>
+  <div id="top"><div class="score"><span id="pipUs"></span><b id="time">30</b><span id="pipFoe"></span></div><span id="left" dir="auto"></span></div>
+  <div id="gauge"><span class="foe" id="foeName"></span><i id="track"><u></u><em id="mark"></em></i><span class="us" data-t="you"></span></div>
   <div id="breath"><span data-t="breath"></span><i><em id="fill"></em></i></div>
 </div>
+<div id="vs"><b id="vsName"></b><span id="vsRound"></span></div>
+<div id="banner"></div>
 <div id="call" aria-live="polite"></div>
 <div id="say"></div>
 
 <section id="result">
   <h2 id="verdict"></h2>
-  <p id="st1"></p><p id="st2"></p>
-  <button id="again" class="big" data-t="again"></button>
+  <p id="st0"></p><p id="st1"></p><p id="st2"></p><p id="st3"></p>
+  <button id="again" class="big"></button>
   <div class="row"><button id="share" class="plain" data-t="share"></button><button id="home" class="plain" data-t="back"></button></div>
 </section>
 

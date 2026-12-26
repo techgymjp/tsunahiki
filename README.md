@@ -3,7 +3,7 @@
 相手が息を吸った瞬間に引く、8人対8人の3D綱引き。指1本で遊ぶ。
 
 - 遊ぶ：https://techgymjp.github.io/tsunahiki/
-- いまの範囲：段階1（町内会1組）、20言語
+- いまの範囲：6組との勝ち抜き（2本先取）、20言語
 
 ## 手元で動かす
 
@@ -16,9 +16,11 @@
 
 | ファイル | 中身 |
 |---|---|
-| `src/config.js` | 息の減り方、戻り方、判定の幅、動く距離、相手の間。**手ざわりの調整はここだけ** |
+| `src/config.js` | 息の減り方、戻り方、判定の幅、動く距離、6組の癖、総攻め、総崩れ。**手ざわりの調整はここだけ** |
 | `src/sim.js` | 勝負の計算 |
-| `src/scene.js` | 3Dの見た目 |
+| `src/scene.js` | 場面、姿勢、カメラ |
+| `src/people.js` | 人物モデルの読み込みと骨の動かし方 |
+| `assets/` | 人物、背景、土、綱。`tools/` の2つで作り直せる |
 | `src/audio.js` | 音。試合の前にすべて作り終える |
 | `src/i18n.js` | 20言語の文言 |
 | `test/balance.mjs` | 「見て引く人だけが勝つ」ことの確認。数値を変えたら必ず通す |
@@ -29,4 +31,4 @@
 
 ## 使っているもの
 
-three.js r184（MIT）、Dela Gothic One（SIL OFL。使う文字だけに縮めたもの）
+three.js r184（MIT）、MakeHuman の人体データ（CC0。形を変え、服と髪は `tools/build_people.py` で作成）、Dela Gothic One（SIL OFL。使う文字だけに縮めたもの）

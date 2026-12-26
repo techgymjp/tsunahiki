@@ -21,6 +21,13 @@ const MAKE = {
       e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(0.5, t + 0.04); e.gain.linearRampToValueAtTime(0, t + 0.16); o.connect(f).connect(e).connect(g); o.start(t); o.stop(t + 0.17);
     }
   }],
+  // 観客のざわめき（繰り返し）と歓声
+  crowd: [3, c => { for (const [f, q, a] of [[420, 0.8, 0.5], [900, 1.2, 0.35], [1900, 1.4, 0.12]]) { const n = noise(c, 3), g = c.createGain(), l = c.createOscillator(), d = c.createGain(); g.gain.value = a * 0.7; l.frequency.value = [1, 1.667, 2.333][[420, 900, 1900].indexOf(f)]; d.gain.value = a * 0.3; l.connect(d).connect(g.gain); l.start(); n.connect(filter(c, 'bandpass', f, q)).connect(g).connect(c.destination); n.start(); } }],
+  roar: [2.2, c => { for (const [f, a] of [[520, 0.8], [1050, 0.7], [2300, 0.3]]) { const n = noise(c, 2.2), b = filter(c, 'bandpass', f, 1.3); b.frequency.setValueAtTime(f * 0.7, 0); b.frequency.linearRampToValueAtTime(f * 1.15, 0.5); n.connect(b).connect(env(c, [[0.18, a], [0.9, a * 0.8], [2.2, 0]])); n.start(); } }],
+  surge: [1.5, c => { for (let i = 0; i < 9; i++) { const t = i * 0.15, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(52, t + 0.14); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.55 + i * 0.05, t + 0.006); g.gain.linearRampToValueAtTime(0, t + 0.15); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.16); } }],
+  heart: [0.5, c => { for (const [t, a] of [[0, 0.9], [0.17, 0.6]]) { const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(75, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.13); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a, t + 0.01); g.gain.linearRampToValueAtTime(0, t + 0.15); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.16); } }],
+  // 掛け声の代わりの、手をたたく音（応援団がずらして鳴らす）
+  clap: [0.2, c => { const n = noise(c, 0.2); n.connect(filter(c, 'bandpass', 1500, 1.1)).connect(env(c, [[0.003, 0.9], [0.03, 0.35], [0.16, 0]])); n.start(); }],
   drum: [0.35, c => { tone(c, 'sine', 170, 70, 0.33, env(c, [[0.005, 0.8], [0.33, 0]])); }],
   pull: [0.6, c => whistle(c, 0.55)],
   good: [0.45, c => { tone(c, 'sine', 130, 45, 0.3, env(c, [[0.005, 0.8], [0.3, 0]])); const n = noise(c, 0.45); n.connect(filter(c, 'bandpass', 900)).connect(env(c, [[0.02, 0.35], [0.43, 0]])); n.start(); }],
@@ -36,7 +43,7 @@ const MAKE = {
 };
 
 export function createAudio(muted) {
-  const buf = {}; let ctx, master, strain, last = -1;
+  const buf = {}; let ctx, master, strain, crowd, last = -1, lastC = -1;
   const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext, Ctx = window.AudioContext || window.webkitAudioContext;
   const load = async () => {
     if (!Off || !Ctx) return;
@@ -45,12 +52,14 @@ export function createAudio(muted) {
     master = ctx.createGain(); master.gain.value = muted ? 0 : 0.8; master.connect(ctx.destination);
     strain = ctx.createGain(); strain.gain.value = 0; strain.connect(master);
     const s = ctx.createBufferSource(); s.buffer = buf.strain; s.loop = true; s.connect(strain); s.start();
+    crowd = ctx.createGain(); crowd.gain.value = 0; crowd.connect(master); const w = ctx.createBufferSource(); w.buffer = buf.crowd; w.loop = true; w.connect(crowd); w.start();
   };
   return {
     // 音が作れない端末でも、待たせずに遊べるようにする
     ready: Promise.race([load().catch(() => {}), new Promise(r => setTimeout(r, 4000))]),
     names: () => Object.keys(buf),
     unlock() { if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); },
+    crowd(level) { if (crowd && level !== lastC) { lastC = level; crowd.gain.setTargetAtTime(level, ctx.currentTime, level ? 0.12 : 0.03); } },
     play(k) { if (!ctx || !buf[k] || muted) return; const s = ctx.createBufferSource(); s.buffer = buf[k]; s.connect(master); s.start(); },
     strain(level) { if (strain && level !== last) { last = level; strain.gain.setTargetAtTime(level, ctx.currentTime, 0.02); } },
     mute(on) { muted = on; if (master) master.gain.value = on ? 0 : 0.8; },

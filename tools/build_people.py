@@ -1,0 +1,358 @@
+"""人物モデルを作る。MakeHuman の人体データ（CC0）に服・髪をかぶせ、軽くして assets/ へ書き出す。
+使い方: python tools/build_people.py <makehuman/data の場所> [作る人物…]   （bpy, scipy, pillow が要る）"""
+import json, sys, os, numpy as np, scipy.sparse as sp, bpy
+from mathutils.bvhtree import BVHTree
+from mathutils import Vector
+from PIL import Image
+DATA, OUT = sys.argv[1], os.path.join(os.path.dirname(__file__), '..', 'assets')
+os.makedirs(OUT, exist_ok=True)
+nrm = lambda v: v / (np.linalg.norm(v, axis=-1, keepdims=True) + 1e-9)
+sst = lambda a, b, x: 1 - sst(b, a, x) if a > b else (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+
+# (性別・年齢・筋肉・体重・ほかの顔立ちを混ぜる割合・肌・髪・服, 身長m, 三角形の数)
+PEOPLE = {
+  'own1': dict(sex='male', age='young', mus='average', wt='average', mix=('caucasian', .15), skin=(.80, .56, .42), hair=(.035, .025, .02), wear='tee', h=1.72, tail=0),
+  'own2': dict(sex='female', age='young', mus='average', wt='average', mix=('caucasian', .2), skin=(.86, .63, .50), hair=(.05, .03, .022), wear='tee', h=1.62, tail=1),
+  'own3': dict(sex='male', age='old', mus='average', wt='average', mix=('caucasian', .1), skin=(.74, .50, .36), hair=(.30, .29, .28), wear='tee', h=1.68, tail=0),
+  'own4': dict(sex='male', age='young', mus='max', wt='max', mix=('african', .15), skin=(.78, .54, .40), hair=(.03, .022, .02), wear='tee', h=1.84, tail=0),
+  'foe1': dict(sex='male', age='young', mus='max', wt='average', mix=('african', .12), skin=(.76, .51, .37), hair=(.035, .025, .02), wear='happi', h=1.74, tail=0),
+  'foe2': dict(sex='female', age='young', mus='average', wt='average', mix=('african', .15), skin=(.84, .60, .46), hair=(.045, .028, .02), wear='happi', h=1.63, tail=1),
+  'foe3': dict(sex='male', age='old', mus='average', wt='max', mix=('caucasian', .2), skin=(.74, .49, .35), hair=(.42, .41, .40), wear='happi', h=1.69, tail=0),
+  'foe4': dict(sex='male', age='young', mus='max', wt='max', mix=('caucasian', .1), skin=(.79, .55, .41), hair=(.03, .022, .02), wear='happi', h=1.86, tail=0),
+}
+
+# ---- 元データ ----
+V0, VT, F, FT, G = [], [], [], [], []; g = None
+for l in open(f'{DATA}/3dobjs/base.obj'):
+    s = l.split()
+    if not s: continue
+    if s[0] == 'v': V0.append([float(x) for x in s[1:4]])
+    elif s[0] == 'vt': VT.append([float(x) for x in s[1:3]])
+    elif s[0] == 'g': g = s[1]
+    elif s[0] == 'f':
+        q = [c.split('/') for c in s[1:]]; a = [int(c[0]) - 1 for c in q]; b = [int(c[1]) - 1 for c in q]
+        while len(a) < 4: a.append(a[-1]); b.append(b[-1])
+        F.append(a); FT.append(b); G.append(g)
+V0, VT, F, FT, G = map(np.array, (V0, VT, F, FT, G))
+SK = json.load(open(f'{DATA}/rigs/default.mhskel')); WT = json.load(open(f'{DATA}/rigs/default_weights.mhw'))['weights']
+BONES = ['hips', 'spine', 'chest', 'neck', 'head', 'jaw'] + [b + s for s in 'LR' for b in ('clav', 'uarm', 'farm', 'hand', 'thigh', 'shin', 'foot')]
+TOP = {'root': 'hips', 'pelvis.L': 'hips', 'pelvis.R': 'hips', 'spine05': 'hips', 'spine04': 'spine', 'spine03': 'spine', 'spine02': 'chest', 'spine01': 'chest', 'neck01': 'neck', 'head': 'head', 'jaw': 'jaw'}
+for s in 'LR': TOP.update({f'clavicle.{s}': 'clav' + s, f'upperarm01.{s}': 'uarm' + s, f'lowerarm01.{s}': 'farm' + s, f'wrist.{s}': 'hand' + s, f'upperleg01.{s}': 'thigh' + s, f'lowerleg01.{s}': 'shin' + s, f'foot.{s}': 'foot' + s})
+def owner(b):
+    while b not in TOP: b = SK['bones'][b]['parent']
+    return BONES.index(TOP[b])
+W0 = np.zeros((len(V0), len(BONES)))
+for b, lst in WT.items():
+    a = np.array(lst); W0[a[:, 0].astype(int), owner(b)] += a[:, 1]
+W0 /= np.maximum(W0.sum(1, keepdims=True), 1e-9)
+
+def target(name):
+    d = np.zeros_like(V0)
+    for l in open(f'{DATA}/targets/macrodetails/{name}.target'):
+        s = l.split()
+        if len(s) == 4 and s[0].isdigit(): d[int(s[0])] = [float(x) for x in s[1:]]
+    return d
+
+def laplace(P, faces, n, keep=0.0):
+    e = np.vstack([faces[:, [i, (i + 1) % 4]] for i in range(4)]); e = e[e[:, 0] != e[:, 1]]
+    A = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(P), len(P))).tocsr(); A = ((A + A.T) > 0).astype(float)
+    D = sp.diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)); Q = P.copy()
+    for _ in range(n): Q = Q * .4 + (D @ A @ Q) * .6
+    return Q * (1 - keep) + P * keep
+def normals(P, faces):
+    n = np.cross(P[faces[:, 1]] - P[faces[:, 0]], P[faces[:, 2]] - P[faces[:, 0]]); N = np.zeros_like(P)
+    for i in range(3): np.add.at(N, faces[:, i], n)
+    return nrm(N)
+
+class Piece:   # 頂点・面・面ごとのUV・骨の重み・塗り分け番号・塗り分け用の値(3つ)
+    def __init__(s, P, faces, uv, W, kind, A): s.P, s.F, s.uv, s.W, s.kind, s.A = P, faces, uv, W, kind, A
+def sub(P, mask_f, uvf, kind, A=None):
+    f = F[mask_f]; ids, inv = np.unique(f, return_inverse=True)
+    return ids, Piece(P[ids], inv.reshape(f.shape), uvf(VT[FT[mask_f]]), W0[ids], kind, np.zeros((len(ids), 3)) if A is None else A[ids])
+def grid(P, u0, v0, u1, v1, bone, kind, closed=False, A=None):  # 行×列の格子から面を作る
+    r, c = P.shape[:2]; f, uv = [], []
+    for i in range(r - 1):
+        for j in range(c if closed else c - 1):
+            k = (j + 1) % c; f.append([i * c + j, i * c + k, (i + 1) * c + k, (i + 1) * c + j])
+            U = lambda a, b: [u0 + (u1 - u0) * b / (c if closed else c - 1), v0 + (v1 - v0) * a / (r - 1)]
+            uv.append([U(i, j), U(i, j + 1), U(i + 1, j + 1), U(i + 1, j)])
+    W = np.zeros((r * c, len(BONES))); W[:, BONES.index(bone)] = 1
+    return Piece(P.reshape(-1, 3), np.array(f), np.array(uv), W, kind, np.zeros((r * c, 3)) if A is None else A.reshape(-1, 3))
+
+def build(name, o):
+    race = lambda r: target(f"{r}-{o['sex']}-{o['age']}")
+    P = V0 + race('asian') * (1 - o['mix'][1]) + race(o['mix'][0]) * o['mix'][1]
+    m, w = o['mus'], o['wt']; P = P + target(f"universal-{o['sex']}-{o['age']}-{m}muscle-{w}weight")
+    J = lambda n: P[SK['joints'][n]].mean(0)
+    # 指を握らせる
+    for s in 'LR':
+        wr = J(f'wrist.{s}____head'); k2, k5 = J(f'finger2-1.{s}____head'), J(f'finger5-1.{s}____head')
+        pal = nrm(np.cross(k2 - wr, k5 - wr)); pal = pal * -np.sign(pal[0] * np.sign(wr[0]) if abs(pal[0]) > .3 else pal[1])
+        for fi in range(1, 6):
+            kids = [b for b in WT if b.startswith(f'finger{fi}-') and b.endswith(s)]
+            for ph in range(1, 4):
+                h = J(f'finger{fi}-{ph}.{s}____head'); d = nrm(J(f'finger{fi}-{ph}.{s}____tail') - h); ax = nrm(np.cross(d, pal))
+                a = np.radians((62, 78, 50)[ph - 1] if fi > 1 else (18, 25, 40)[ph - 1]); c, si = np.cos(a), np.sin(a)
+                wv = np.zeros(len(P))
+                for b in kids:
+                    if int(b[8]) >= ph: q = np.array(WT[b]); wv[q[:, 0].astype(int)] += q[:, 1]
+                for v in {v for b in kids if int(b[8]) >= ph for e in ('head', 'tail') if not (int(b[8]) == ph and e == 'head') for v in SK['joints'][f'{b}____{e}']}: wv[v] = 1
+                i = np.nonzero(wv)[0]; q = P[i] - h
+                rot = q * c + np.cross(ax, q) * si + np.outer(q @ ax, ax) * (1 - c)
+                P[i] += (rot - q) * np.minimum(wv[i], 1)[:, None]
+    body = G == 'body'; lo = P[np.unique(F[body])][:, 1].min(); hi = P[np.unique(F[body])][:, 1].max()
+    k = o['h'] / (hi - lo); P = (P - [0, lo, 0]) * k
+    j = {}
+    for b in BONES:
+        mh = [x for x, y in TOP.items() if y == b][0]; j[b] = J(mh + '____head')
+    j['hips'] = (j['thighL'] + j['thighR']) / 2 + [0, .02, 0]; j['spine'] = J('spine04____head'); j['chest'] = J('spine02____head'); j['toeL'], j['toeR'] = J('foot.L____tail'), J('foot.R____tail')
+    j['knuL'], j['knuR'] = J('finger3-1.L____head'), J('finger3-1.R____head')
+    eyeL, eyeR = J('eye.L____head'), J('eye.R____head'); ec = (eyeL + eyeR) / 2; ed = np.linalg.norm(eyeL - eyeR)
+    N = normals(P, F[body]); bones = {b: i for i, b in enumerate(BONES)}
+    # --- 体の場所を表す値 ---
+    armT = np.full(len(P), -1.); side = np.where(P[:, 0] > 0, 0, 1)
+    for i, s in enumerate('LR'):
+        a, b = j['uarm' + s], j['farm' + s]; own = W0[:, [bones[x + s] for x in ('uarm', 'farm', 'hand')]].sum(1) > .5
+        t = ((P - a) @ (b - a)) / ((b - a) @ (b - a)); armT = np.where(own, t, armT)
+    arm = armT > -1; legs = W0[:, [bones[x + s] for s in 'LR' for x in ('thigh', 'shin', 'foot')]].sum(1) > .5
+    y = P[:, 1]; hipY, kneeY, ankY, neckP = j['hips'][1], j['shinL'][1], j['footL'][1], j['neck']
+    head = W0[:, [bones['head'], bones['jaw']]].sum(1) > .5
+    happi = o['wear'] == 'happi'
+    collar = (P - neckP) @ nrm(np.array([0, 1., .5])) < (.012 if happi else .022)
+    top = collar & ~head & np.where(arm, armT < (.92 if happi else .62), (y > hipY - (.12 if happi else .10)))
+    bot = ~arm & ~head & (y < hipY + (-.04 if happi else -.02)) & (y > (ankY + .07 if happi else kneeY + .07))
+    foot = ~arm & (y < ankY + (.10 if happi else .025)) & (W0[:, [bones['footL'], bones['footR'], bones['shinL'], bones['shinR']]].sum(1) > .5)
+    FM = lambda v, n=4: body & (v[F].sum(1) >= n)
+    L = lambda uv: uv * [.5, 1]; RT = lambda uv: uv * [.5, .616] + [.5, .124]; RB = lambda uv: uv * [.5, .616] + [.5, 0]   # 上着と、下・靴
+    pieces = []
+    # 肌：服の下に完全に隠れる面は捨てる
+    deep = (~head & np.where(arm, armT < (.78 if happi else .52), (y > hipY) & ((P - neckP) @ nrm(np.array([0, 1., .5])) < -.008))) | (~arm & ~head & (y < hipY + .05) & (y > (ankY + .06 if happi else kneeY + .13))) | (foot & (y < ankY + (.05 if happi else .0)))
+    eyeA = np.zeros_like(P); eyeA[:, 0] = (np.abs(P[:, 0]) - abs(eyeL[0])) / ed; eyeA[:, 1] = (P[:, 1] - ec[1]) / ed; eyeA[:, 2] = (P[:, 2] - ec[2]) / ed
+    ids, pc = sub(P, body & ~deep[F].all(1), L, 0, eyeA); pieces.append(pc)
+    for e, c in (('helper-l-eye', eyeL), ('helper-r-eye', eyeR)):
+        A = (P - c) / (np.abs(P[np.unique(F[G == e])] - c).max()); ids, pc = sub(P, G == e, L, 1, A); pc.uv = (pc.A[pc.F][..., :2] * .48 + .5) * .026 + [.4705, .003]; pc.W[:] = 0; pc.W[:, bones['head']] = 1; pieces.append(pc)
+    ids, pc = sub(P, G == 'helper-upper-teeth', L, 2); pc.uv = pc.uv * 0 + [.483, .043]; pc.W[:] = 0; pc.W[:, bones['head']] = 1; pieces.append(pc)
+
+    def cloth(mask, off, smooth, kind, attr, trim=None):
+        ids, pc = sub(P, FM(mask, 4), RT if kind == 3 else RB, kind, attr); base = laplace(pc.P, pc.F, smooth); n = normals(base, pc.F)
+        need = np.einsum('ij,ij->i', pc.P - base, n); o_ = off[ids] + np.maximum(need, 0) * (1. if kind == 5 else .8)
+        pc.P = laplace(base + n * laplace(np.repeat(o_[:, None], 3, 1), pc.F, 3)[:, :1], pc.F, 16 if kind == 5 else 2)
+        e = np.sort(np.vstack([pc.F[:, [i, (i + 1) % 4]] for i in range(4)]), 1); e = e[e[:, 0] != e[:, 1]]; u, c = np.unique(e, axis=0, return_counts=True); edge = np.unique(u[c == 1])
+        if trim: trim(pc, ids, edge)
+        # 袖は腕だけに、ズボンの筒は足だけについていく
+        for i, s in enumerate('LR'):
+            t = (sst(-.10, .22, armT[ids]) if kind == 3 else sst(hipY - .02, hipY - .13, y[ids]) * (y[ids] > kneeY + .06) if kind == 4 else np.zeros(len(ids))) * (side[ids] == i)
+            one = np.zeros(len(BONES)); one[bones[('uarm' if kind == 3 else 'thigh') + s]] = 1; pc.W = pc.W * (1 - t[:, None]) + one * t[:, None]
+        pieces.append(pc); return ids, pc
+    at = np.stack([P[:, 0], (y - hipY), np.where(arm, armT, -1.)], 1)
+    waist = 1 - sst(hipY - .1, hipY + .35, y)
+    def cut_y(yy, near):
+        def f(pc, ids, edge):
+            q = edge[np.abs(pc.P[edge, 1] - yy) < near]; pc.P[q, 1] = yy
+        return f
+    sleeve, hem = (.92, hipY - .12) if happi else (.62, hipY - .10)
+    def cut_top(pc, ids, edge):
+        for i, s in enumerate('LR'):
+            a, b = j['uarm' + s], j['farm' + s]; ax = (b - a); q = edge[(armT[ids[edge]] > .3) & (side[ids[edge]] == i)]; t = (pc.P[q] - a) @ ax / (ax @ ax); pc.P[q] += np.outer(sleeve - t, ax)
+        q = edge[(armT[ids[edge]] < -.5) & (pc.P[edge, 1] < hipY + .1)]; pc.P[q, 1] = hem
+    cloth(bot, np.full(len(P), .012) + (.010 * sst(ankY + .25, ankY + .07, y) if happi else .022 * sst(hipY, kneeY, y)) + .004, 6, 4, at, cut_y(ankY + .07 if happi else kneeY + .07, .12))
+    cloth(top, .012 + ((.022 if happi else .014) * waist + .026 * sst(hipY + .06, hipY - .04, y)) * ~arm + np.where(arm, np.clip(armT, 0, 1) * (.045 if happi else .022), 0) + (.006 if happi else 0), 22, 3, at, cut_top)
+    cloth(foot, np.full(len(P), .017), 45, 5, np.stack([P[:, 0], y - ankY, P[:, 2] - j['footL'][2]], 1), cut_y(ankY + (.10 if happi else .025), .12))
+    ft = pieces[-1].P; ft[:, 1] = np.where(ft[:, 1] < .022, np.minimum(ft[:, 1], .0) , ft[:, 1])
+
+    # --- 頭にかぶるもの：頭の中心から放射状に当てて形をとる ---
+    hf = FM(head | (W0[:, bones['neck']] > .5), 4); tree = BVHTree.FromPolygons([Vector(p) for p in P], [list(map(int, f)) for f in F[hf]])
+    hv = P[np.unique(F[FM(head, 4)])]; hc = np.array([0, ec[1] + .035, (hv[:, 2].min() + ec[2]) / 2 + .005])
+    def shell(lo_, hi_, rows, cols, thick, sm=2):
+        R_ = np.zeros((rows, cols)); D = np.zeros((rows, cols, 3))
+        for a in range(cols):
+            az = 2 * np.pi * a / cols; l0, h0 = lo_(az), hi_(az)
+            for r in range(rows):
+                el = np.radians(l0 + (h0 - l0) * r / (rows - 1)); d = np.array([np.sin(az) * np.cos(el), np.sin(el), np.cos(az) * np.cos(el)])
+                h = tree.ray_cast(Vector(hc + d * .3), Vector(-d), .3); D[r, a] = d; R_[r, a] = .3 - h[3] if h[0] else .09
+        for _ in range(sm): R_ = (R_ + np.roll(R_, 1, 1) + np.roll(R_, -1, 1)) / 3
+        t = np.array([[thick(r / (rows - 1), 2 * np.pi * a / cols) for a in range(cols)] for r in range(rows)])
+        return hc + D * (R_ + t)[..., None]
+    fr = lambda az: (1 + np.cos(az)) / 2           # 正面で1、後ろで0
+    sd = lambda az: np.abs(np.sin(az))
+    line = lambda az: 40 * fr(az) ** 2.2 - 44 * (1 - fr(az)) ** 1.3 + 12 * sd(az) ** 6
+    H = shell(line, lambda az: 89, 11, 32, lambda r, az: .001 + .016 * min(1, r * 3.2) + .006 * np.sin(az * 9 + r * 7) * min(1, r * 2), 1)
+    pieces.append(grid(H, .505, .75, .66, .995, 'head', 6, True, np.stack([H[..., 0], H[..., 1] - hc[1], H[..., 2]], 2)))
+    if o['tail']:
+        n, q = 9, 8; tl = np.zeros((n, q, 3)); back = hc + [0, .035, -.105]
+        for a in range(n):
+            t = a / (n - 1); c = back + np.array([0, .03 * np.sin(t * 3) - .20 * t * t, -.075 * np.sin(min(t * 2.2, 1.57))]); r = .008 + .021 * np.sin(np.pi * min(t * .85 + .12, 1)) * (1 - t * .55)
+            for b in range(q): e = 2 * np.pi * b / q; tl[a, b] = c + [np.cos(e) * r, np.sin(e) * r * .6, np.sin(e) * r]
+        pieces.append(grid(tl, .505, .75, .66, .995, 'head', 6, True, np.stack([tl[..., 0], tl[..., 1] - hc[1], tl[..., 2]], 2)))
+    if happi:
+        B = shell(lambda az: 9 - 9 * (1 - fr(az)), lambda az: 24 - 9 * (1 - fr(az)), 4, 32, lambda r, az: .017 + .004 * np.sin(np.pi * r), 3)
+        pieces.append(grid(B, .67, .76, .99, .80, 'head', 7, True))
+        kn = hc + [0, .02, -.128]
+        for s in (-1, 1):
+            tt = np.array([[kn + [s * (.004 + .05 * t + (.022 * u)), -.115 * t + .01 * s, -.012 - .02 * np.sin(t * 2.5)] for u in (-.6, .6)] for t in np.linspace(0, 1, 6)])
+            pieces.append(grid(tt, .67, .81, .75, .85, 'head', 7)); pieces.append(grid(tt[:, ::-1] + [0, 0, .002], .67, .81, .75, .85, 'head', 7))
+    else:
+        edge = lambda az: 12 * fr(az) + 5 * sd(az) - 4
+        Cp = shell(edge, lambda az: 89, 9, 32, lambda r, az: .016 + .007 * np.sin(np.pi * r) + .014 * r, 4)
+        pieces.append(grid(Cp, .67, .81, .99, .99, 'head', 8, True))
+        az = np.linspace(-1.02, 1.02, 15); vis = np.zeros((4, 15, 3))
+        for a, z in enumerate(az):
+            f = (z / (2 * np.pi) * 32) % 32; i0 = int(f); e0 = Cp[0, i0] * (1 - f % 1) + Cp[0, (i0 + 1) % 32] * (f % 1); b = np.cos(z / 1.02 * np.pi / 2) ** .6
+            for r in range(4): t = r / 3; vis[r, a] = e0 + np.array([np.sin(z) * .25, -.22 * t - .10 * abs(np.sin(z)), .95]) * (.068 * b * t) + [0, .004, -.004]
+        pieces.append(grid(vis, .67, .755, .82, .795, 'head', 9)); pieces.append(grid(vis[:, ::-1] - [0, .003, 0], .84, .755, .99, .795, 'head', 10))
+    export(name, o, pieces, j)
+
+# ---- Blender で軽くして、しわと陰を画像に焼く ----
+def mesh(pieces, nm):
+    P, fs, uv, W, A, K, n = [], [], [], [], [], [], 0
+    for p in pieces: P.append(p.P); fs.append(p.F + n); uv.append(p.uv); W.append(p.W); A.append(p.A); K.append(np.full(len(p.F), p.kind)); n += len(p.P)
+    P, fs, uv, W, A, K = map(np.concatenate, (P, fs, uv, W, A, K)); me = bpy.data.meshes.new(nm)
+    faces = [list(dict.fromkeys(map(int, f))) for f in fs]
+    me.from_pydata([(p[0], -p[2], p[1]) for p in P], [], faces); L = me.uv_layers.new(name='uv'); U = []
+    for f, u, q in zip(fs, uv, faces): U += [u[list(f).index(v)] for v in q]
+    L.data.foreach_set('uv', np.array(U).ravel()); at = me.attributes.new('A', 'FLOAT_VECTOR', 'POINT'); at.data.foreach_set('vector', A.astype('f').ravel())
+    me.polygons.foreach_set('material_index', K.astype('i')); me.polygons.foreach_set('use_smooth', np.ones(len(faces), bool))
+    ob = bpy.data.objects.new(nm, me); bpy.context.scene.collection.objects.link(ob)
+    for b, w in zip(BONES, W.T):
+        vg = ob.vertex_groups.new(name=b)
+        for i in np.nonzero(w > .01)[0]: vg.add([int(i)], float(w[i]), 'REPLACE')
+    return ob, K
+
+def mats(o):
+    out = []
+    def M(expr_color, bump):
+        m = bpy.data.materials.new('m'); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+        out_ = nt.nodes.new('ShaderNodeOutputMaterial'); em = nt.nodes.new('ShaderNodeBsdfDiffuse'); nt.links.new(em.outputs[0], out_.inputs[0])
+        ob = nt.nodes.new('ShaderNodeTexCoord').outputs['Object']; a = nt.nodes.new('ShaderNodeAttribute'); a.attribute_name = 'A'; s = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(a.outputs['Vector'], s.inputs[0])
+        def ma(op, *x):
+            n = nt.nodes.new('ShaderNodeMath'); n.operation = op
+            for i, q in enumerate(x):
+                if isinstance(q, (int, float)): n.inputs[i].default_value = q
+                else: nt.links.new(q, n.inputs[i])
+            return n.outputs[0]
+        def ss(lo, hi, x): 
+            n = nt.nodes.new('ShaderNodeMapRange'); n.interpolation_type = 'SMOOTHSTEP'; n.clamp = True
+            for i, q in ((0, x), (1, min(lo, hi)), (2, max(lo, hi)), (3, 0 if lo < hi else 1), (4, 1 if lo < hi else 0)):
+                if isinstance(q, (int, float)): n.inputs[i].default_value = q
+                else: nt.links.new(q, n.inputs[i])
+            return n.outputs[0]
+        def noise(scale, detail=3, st=(1, 1, 1), dist=0):
+            mp = nt.nodes.new('ShaderNodeMapping'); mp.inputs['Scale'].default_value = st; nt.links.new(ob, mp.inputs[0])
+            n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = scale; n.inputs['Detail'].default_value = detail; n.inputs['Distortion'].default_value = dist; nt.links.new(mp.outputs[0], n.inputs['Vector']); return n.outputs[0]
+        def mix(f, c1, c2):
+            n = nt.nodes.new('ShaderNodeMix'); n.data_type = 'RGBA'
+            for i, q in ((0, f), (6, c1), (7, c2)):
+                if isinstance(q, (int, float)): n.inputs[i].default_value = q
+                elif isinstance(q, tuple): n.inputs[i].default_value = (*q, 1)
+                else: nt.links.new(q, n.inputs[i])
+            return n.outputs[2]
+        env = dict(X=s.outputs[0], Y=s.outputs[1], Z=s.outputs[2], ma=ma, ss=ss, noise=noise, mix=mix)
+        c = expr_color(env); nt.links.new(c, em.inputs[0]) if not isinstance(c, tuple) else setattr(em.inputs[0], 'default_value', (*c, 1))
+        if bump:
+            b = nt.nodes.new('ShaderNodeBump'); b.inputs['Strength'].default_value = bump[1]; b.inputs['Distance'].default_value = bump[2]; nt.links.new(bump[0](env), b.inputs['Height']); nt.links.new(b.outputs[0], em.inputs['Normal'])
+        out.append(m)
+    sk, hr, old = tuple(x * y for x, y in zip(o['skin'], (.86, .80, .74))), o['hair'], o['age'] == 'old'; D = lambda c, k: tuple(x * k for x in c)
+    mul = lambda e, *x: x[0] if len(x) == 1 else e['ma']('MULTIPLY', x[0], mul(e, *x[1:]))
+    def skin(e):
+        ma, ss, mix, X, Y, Z = e['ma'], e['ss'], e['mix'], e['X'], e['Y'], e['Z']
+        c = mix(ss(.35, .7, e['noise'](28, 4)), D(sk, .93), (sk[0] * 1.03, sk[1] * .97, sk[2] * .95))
+        front = ss(-.3, 0, Z); ax = X    # X: 目の中心からの左右の距離（目の間隔が単位）
+        cheek = mul(e, ss(.55, .1, ma('ABSOLUTE', ma('SUBTRACT', ax, .05))), ss(.38, .05, ma('ABSOLUTE', ma('ADD', Y, .55))), front, .38)
+        c = mix(cheek, c, (sk[0] * 1.0, sk[1] * .72, sk[2] * .66))
+        mid = ma('ADD', X, .5)            # 顔の中心線からの距離
+        lip = mul(e, ss(.44, .34, mid), ss(.155, .10, ma('ABSOLUTE', ma('ADD', Y, 1.11))), ss(-.05, .1, Z))
+        c = mix(ma('MULTIPLY', lip, .75), c, (.50, .20, .17) if o['sex'] == 'male' else (.62, .19, .18))
+        arch = ma('ADD', .30, ma('MULTIPLY', -.32, ma('POWER', ma('ABSOLUTE', ma('SUBTRACT', ax, .08)), 2.0)))
+        brow = mul(e, ss(.105 if o['sex'] == 'male' else .07, .045 if o['sex'] == 'male' else .03, ma('ABSOLUTE', ma('SUBTRACT', Y, arch))), ss(.42, .33, ma('ABSOLUTE', ma('SUBTRACT', ax, .03))), front, ss(.2, .5, e['noise'](260, 2, (1, 1, 1))))
+        c = mix(brow, c, hr if not old else (.25, .23, .22))
+        lid = mul(e, ss(.36, .26, ma('ABSOLUTE', ax)), ss(.13, .06, ma('ABSOLUTE', ma('SUBTRACT', Y, .09))), front, .55)
+        c = mix(lid, c, D(sk, .38))
+        if o['sex'] == 'male': c = mix(mul(e, ss(.75, .55, mid), ss(-.75, -.95, Y), ss(-1.9, -1.6, Y), front, .16), c, (.28, .25, .24))
+        inner = mul(e, ss(.40, .32, mid), ss(.28, .22, ma('ABSOLUTE', ma('ADD', Y, 1.1))), ss(-.02, -.10, Z), ss(-1.2, -1.0, Z)); return mix(inner, c, (.13, .02, .02))
+    M(skin, (lambda e: e['noise'](160 if not old else 90, 4), .25 if not old else .5, .002))
+    def eye(e):
+        r = e['ma']('SQRT', e['ma']('ADD', e['ma']('POWER', e['X'], 2.), e['ma']('POWER', e['Y'], 2.)))
+        c = e['mix'](e['ss'](.50, .46, r), (.80, .77, .74), (.055, .028, .015)); return e['mix'](e['ss'](.24, .2, r), c, (.004, .004, .004))
+    M(eye, None); M(lambda e: (.82, .79, .72), None)
+    # 服。赤=明るさ、緑=主な色の割合（色はゲーム側で決める）
+    fold = lambda e, k=1: e['ma']('ADD', e['noise'](7 * k, 2, (1, 1, .55), 1.6), e['ma']('MULTIPLY', .45, e['noise'](19 * k, 2, (1, 1, .5), 1.2)))
+    def shade(e, m, k=1):
+        s = e['ma']('ADD', .76, e['ma']('MULTIPLY', .17, e['ss'](.45, .95, fold(e, k)))); s = e['ma']('ADD', s, e['ma']('MULTIPLY', .05, e['noise'](300, 1)))
+        return s, m
+    def comb(e, s, m):
+        c = e['mix'](m, (1., 0., 0.), (1., 1., 0.)); d = e['mix'](s, (0., 0., 0.), (1., 0., 0.)); nt = c.node.id_data
+        a, b, o_ = nt.nodes.new('ShaderNodeSeparateColor'), nt.nodes.new('ShaderNodeSeparateColor'), nt.nodes.new('ShaderNodeCombineColor')
+        nt.links.new(c, a.inputs[0]); nt.links.new(d, b.inputs[0]); nt.links.new(b.outputs[0], o_.inputs[0]); nt.links.new(a.outputs[1], o_.inputs[1]); return o_.outputs[0]
+    def topc(e):
+        ma, ss, X, Y, Z = e['ma'], e['ss'], e['X'], e['Y'], e['Z']; s, _ = shade(e, 1)
+        if o['wear'] == 'tee': m = ma('SUBTRACT', 1., mul(e, ss(.50, .53, Z), 1.))   # 袖口だけ別の色
+        else:
+            # えり（前の中央の縦帯）、袖の帯、肩の帯は2つ目の色
+            fy = e['front']; lap = mul(e, ss(.052, .046, ma('ABSOLUTE', X)), fy)
+            belt = mul(e, ss(.032, .028, ma('ABSOLUTE', ma('SUBTRACT', Y, .10))), ss(-.5, -.6, Z)); cuff = mul(e, ss(.62, .64, Z), ss(.80, .78, Z))
+            m = ma('SUBTRACT', 1., ma('MINIMUM', 1., ma('ADD', ma('ADD', lap, belt), cuff)))
+        return comb(e, s, m)
+    def with_front(fn):
+        def f(e):
+            nt = e['X'].node.id_data; n = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new([x for x in nt.nodes if x.type == 'TEX_COORD'][0].outputs['Object'], n.inputs[0]); e['front'] = e['ss'](.0, -.02, n.outputs[1]); return fn(e)
+        return f
+    M(with_front(topc), (lambda e: fold(e), 1., .03)); 
+    M(lambda e: comb(e, shade(e, 1)[0], 0.0), (lambda e: fold(e, 1.15), 1., .024))
+    M(lambda e: comb(e, .75, 1. if o['wear'] == 'happi' else 0.), (lambda e: e['noise'](60, 2), .3, .004))
+    M(lambda e: e['mix'](e['ss'](.35, .72, e['noise'](60, 4, (1, 1, .10))), D(hr, .55), D(hr, 2.1)), (lambda e: e['noise'](75, 4, (1, 1, .10)), 1., .012))
+    M(lambda e: comb(e, .8, 0.), (lambda e: e['noise'](40, 2, (.3, .3, 2)), .8, .006))
+    M(lambda e: comb(e, .8, 1.), (lambda e: e['noise'](30, 2), .3, .004)); M(lambda e: comb(e, .8, 1.), None); M(lambda e: comb(e, .4, 1.), None)
+    return out
+
+def export(name, o, pieces, j):
+    bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'
+    hi, K = mesh(pieces, 'hi'); lo, _ = mesh(pieces, 'lo'); ms = mats(o)
+    for m in ms: hi.data.materials.append(m)
+    # 顔は細かく残し、ほかは減らす
+    me = lo.data; hd = np.zeros(len(me.vertices)); co = np.array([v.co for v in me.vertices]); neck = j['neck'][1]
+    vg = lo.vertex_groups.new(name='red'); hand = np.concatenate([p.W[:, [BONES.index('handL'), BONES.index('handR')]].sum(1) for p in pieces])
+    for i, c in enumerate(co): vg.add([i], float(np.where(c[2] > neck + .05 and c[1] < .03, .3, np.where(hand[i] > .5, .45, 1.))), 'REPLACE')
+    bpy.context.view_layer.objects.active = lo; lo.select_set(True)
+    tri = sum(len(p.vertices) - 2 for p in me.polygons); want = 6600
+    d = lo.modifiers.new('d', 'DECIMATE'); d.ratio = want / tri; d.vertex_group = 'red'; d.vertex_group_factor = 2.; d.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
+    kinds = {m_.name: [pl.material_index for pl in m_.polygons] for m_ in (hi.data, me)}
+    img = lambda n, s, c: bpy.data.images.new(n, s, s, float_buffer=not c); me.materials.clear(); m = bpy.data.materials.new('t'); m.use_nodes = True; me.materials.append(m)
+    def spread(m_, sign):
+        kd = np.zeros(len(m_.vertices))
+        for pl in m_.polygons: kd[list(pl.vertices)] = kinds[m_.name][pl.index]
+        c_ = np.zeros(len(m_.vertices) * 3, 'f'); m_.vertices.foreach_get('co', c_); c_[0::3] += sign * 4 * kd; m_.vertices.foreach_set('co', c_); m_.update()
+    me.polygons.foreach_set('material_index', np.zeros(len(me.polygons), 'i')); node = m.node_tree.nodes.new('ShaderNodeTexImage'); m.node_tree.nodes.active = node
+    hi.select_set(True); lo.select_set(True); bpy.context.view_layer.objects.active = lo; b = sc.render.bake; b.use_selected_to_active = True; b.cage_extrusion = .02; b.max_ray_distance = .05; b.margin = 8; spread(hi.data, 1); spread(me, 1)
+    res = {}
+    for typ, size, spp in (('DIFFUSE', 1024, 1), ('NORMAL', 1024, 1), ('AO', 512, 48)):
+        im = img(typ, size, False); im.colorspace_settings.name = 'Non-Color'; node.image = im; sc.cycles.samples = spp
+        kw = dict(pass_filter={'COLOR'}) if typ == 'DIFFUSE' else {}
+        if typ == 'AO': spread(me, -1); b.use_selected_to_active = False; hi.select_set(False); hi.hide_render = True
+        bpy.ops.object.bake(type=typ, **kw); a = np.zeros(size * size * 4, 'f'); im.pixels.foreach_get(a); res[typ] = a.reshape(size, size, 4)[::-1, :, :3]
+    ao = np.array(Image.fromarray((np.clip(res['AO'][..., 0], 0, 1) * 255).astype('u1')).resize((1024, 1024), 2)) / 255.; ao = .35 + .65 * ao ** .9
+    c = res['DIFFUSE'] * np.where(np.indices((1024, 1024))[1][..., None] < 512, ao[..., None], np.stack([.45 + .55 * ao, np.ones_like(ao), np.ones_like(ao)], 2))
+    hr = (slice(0, 256), slice(512, 682)); c[hr] = res['DIFFUSE'][hr] * ao[hr][..., None]
+    s = np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-6, 1) ** (1 / 2.4) - .055)
+    Image.fromarray((np.clip(s, 0, 1) * 255).astype('u1')).save(f'{OUT}/{name}.jpg', quality=82, subsampling=0, optimize=True)
+    Image.fromarray((np.clip(res['NORMAL'], 0, 1) * 255).astype('u1')).resize((512, 512), 1).save(f'{OUT}/{name}_n.jpg', quality=80, subsampling=0, optimize=True)
+    # 頂点を UV ごとに分けて書き出す
+    me.calc_loop_triangles(); uv = np.zeros(len(me.loops) * 2, 'f'); me.uv_layers[0].data.foreach_get('uv', uv); uv = uv.reshape(-1, 2)
+    P = np.array([(v.co.x, v.co.z, -v.co.y) for v in me.vertices]); Nn = np.array([(v.normal.x, v.normal.z, -v.normal.y) for v in me.vertices]); names = [g.name for g in lo.vertex_groups]
+    Wt = np.zeros((len(P), len(BONES)))
+    for v in me.vertices:
+        for g_ in v.groups:
+            if names[g_.group] in BONES: Wt[v.index, BONES.index(names[g_.group])] = g_.weight
+    key, idx, vi, vu = {}, [], [], []
+    for t in me.loop_triangles:
+        for lp in t.loops:
+            v = me.loops[lp].vertex_index; kk = (v, *np.round(uv[lp] * 2048).astype(int))
+            if kk not in key: key[kk] = len(vi); vi.append(v); vu.append(uv[lp])
+            idx.append(key[kk])
+    vi = np.array(vi); od = np.argsort(-Wt[vi], 1)[:, :4]; w = np.take_along_axis(Wt[vi], od, 1); w = w / np.maximum(w.sum(1, keepdims=True), 1e-6); wq = np.round(w * 255); wq[:, 0] += 255 - wq.sum(1)
+    n = len(vi); blob = b''.join([np.round(P[vi] / 2 * 32767).astype('<i2').tobytes(), np.round(np.clip(np.array(vu), 0, 1) * 65535).astype('<u2').tobytes(), np.round(Nn[vi] * 127).astype('i1').tobytes(), od.astype('u1').tobytes(), wq.astype('u1').tobytes(), b'\0' * ((n * 3) % 2), np.array(idx, '<u2').tobytes()])
+    open(f'{OUT}/{name}.bin', 'wb').write(blob)
+    J_ = json.load(open(f'{OUT}/people.json')) if os.path.exists(f'{OUT}/people.json') else {}
+    J_[name] = dict(n=n, i=len(idx), h=o['h'], joints={k: [round(float(x), 4) for x in v] for k, v in j.items()}); json.dump(J_, open(f'{OUT}/people.json', 'w'), separators=(',', ':'))
+    print('OK', name, n, len(idx) // 3, len(blob) // 1024, 'KB', flush=True)
+
+for nm in sys.argv[2:] or PEOPLE: build(nm, PEOPLE[nm])

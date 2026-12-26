@@ -12,7 +12,7 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 // 向き d と、おおよその横向き p から、直交する3本の軸を作る
 const axes = (d, p) => { const y = unit(d), k = dot(p, y), z = unit([p[0] - y[0] * k, p[1] - y[1] * k, p[2] - y[2] * k]), x = cross(y, z); return [x, y, z]; };
 
-const VER = '?v=3';   // assets/ の人物を作り直したら上げる（古い保存データと混ざらないように）
+const VER = '?v=4';   // assets/ の人物を作り直したら上げる（古い保存データと混ざらないように）
 export async function loadPeople(base, names, onProgress) {
   const info = await (await fetch(base + 'people.json' + VER)).json(); let done = 0;
   const step = () => onProgress?.(++done / (names.length * 3));
@@ -53,7 +53,9 @@ export function makeMaterial(model, colors, light) {
   m.userData.paint(colors); m.userData.strain = v => { U.strain.value = v; };   // 0-1 力んだ顔
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, { cA: U.cA, cB: U.cB, cC: U.cC, uStrain: U.strain });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 strain; uniform float uStrain;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += strain * 0.01 * uStrain;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 strain; uniform float uStrain;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += strain * 0.01 * uStrain;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        if (uv.x > 0.373 && uv.x < 0.470 && uv.y < 0.145) { vec4 q = projectionMatrix * (mvPosition + vec4(0.0, 0.0, -0.018, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; }   // 口の中の暗がりは、歯や舌より奥に描く`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 cA, cB, cC;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         if (vMapUv.x > 0.5) { bool up = vMapUv.y > 0.746;
@@ -61,12 +63,14 @@ export function makeMaterial(model, colors, light) {
           else if (vMapUv.x > 0.667) diffuseColor.rgb = sampledDiffuseColor.r * cC; }`);
     // 空の光が輪郭に回りこむ分と、肌の汗のてかり
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
-        { vec3 V = normalize(vViewPosition); float rim = pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 3.0); bool flesh = vMapUv.x < 0.5;
+        { vec3 V = normalize(vViewPosition); float rim = pow(1.0 - clamp(dot(normal, V), 0.0, 1.0), 3.0); bool flesh = vMapUv.x < 0.5, eye = vMapUv.x > 0.166 && vMapUv.x < 0.2245 && vMapUv.y > 0.7446 && vMapUv.y < 0.8016;
+          if (eye) { outgoingLight = outgoingLight * 0.75 + diffuseColor.rgb * 0.30; }
           outgoingLight += diffuseColor.rgb * vec3(0.75, 0.88, 1.0) * rim * (0.35 + 0.35 * clamp(normal.y + 0.4, 0.0, 1.0));
           #if NUM_DIR_LIGHTS > 0
           vec3 Ld = directionalLights[0].direction; float nl = dot(normal, Ld), sp = pow(clamp(dot(normal, normalize(Ld + V)), 0.0, 1.0), flesh ? 26.0 : 9.0) * clamp(nl * 3.0, 0.0, 1.0);
           outgoingLight += directionalLights[0].color * sp * (flesh ? 0.04 : 0.004);
-          if (flesh) outgoingLight += diffuseColor.rgb * vec3(0.30, 0.09, 0.045) * (1.0 - smoothstep(0.0, 0.45, abs(nl)));
+          if (eye) outgoingLight += vec3(1.1) * pow(clamp(dot(normal, normalize(Ld * 0.6 + V)), 0.0, 1.0), 160.0);
+          if (flesh && !eye) { float lit = reflectedLight.directDiffuse.r / max(0.02, diffuseColor.r); outgoingLight += diffuseColor.rgb * vec3(0.15, 0.045, 0.02) * (1.0 - smoothstep(0.0, 0.5, lit)); }   // 光の当たらない肌は、灰色ではなく赤みが残る
           #endif
         }
         #include <opaque_fragment>`);

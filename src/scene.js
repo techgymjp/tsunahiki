@@ -88,32 +88,80 @@ export async function createScene(canvas, light, onProgress) {
   }
 
   const P = { hip: [0, 0, 0], hands: [[0, 0, 0], [0, 0, 0]], feet: [[0, 0, 0], [0, 0, 0]], toe: [0, 0] };
-  function person(p, f, pos, Q) {
-    const { i } = p, tail = i === TEAM - 1, side = i % 2 ? 1 : -1, J = p.r.J, H = J.hips[1], same = p.same;
+  // 一人ずつの体の癖と、いまの姿勢。双子の8人だけは全員同じ
+  const hash = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
+  const wob = (t, k) => (Math.sin(t * 0.83 + k * 6.3) + Math.sin(t * 1.37 + k * 11.1) + Math.sin(t * 2.21 + k * 17.7)) / 3;   // ゆっくりした揺れ
+  const LAG = ['lean', 'crouch', 'effort', 'stumble', 'fall', 'cheer', 'droop'];
+  function body(p, f) {
+    const k = p.same ? 5 : (f > 0 ? 40 : 3) + p.i, h = n => hash(k * 7 + n);
+    return p.b = { k, h, fresh: true, q: {}, rate: 13 + h(1) * 13, amp: p.same ? 1 : 0.90 + h(2) * 0.2, feet: [0, 1].map(() => ({ w: 0, x: 0, a: 0, b: 0, t: 1, T: 0.2 })), next: h(3) * 2, turn: 0, look: 0, lookAt: h(4) * 2, wait: 0, st: 1, tw: 0, n: 0, hz: [0, 0], hand: [[0, 0, 0], [0, 0, 0]], cheer: p.same ? 0 : Math.floor(h(5) * 4), sad: p.same ? 1 : Math.floor(h(6) * 4), knee: 0.5 + h(7) * 0.7 };
+  }
+  // 引かれた衝撃は、前の人から後ろへ順に伝わり、よろけ方は人によって違う
+  function jolt(team, pow) { for (const p of team) { const b = p.b; if (!b) continue; b.n++; const r = n => p.same ? 0.5 : hash(b.k * 3 + b.n * 5 + n); b.wait = p.same ? 0 : p.i * 0.022; b.st = 0.45 + r(1) * 1.15; b.tw = (r(2) - 0.5) * 0.7 * pow; } }
+
+  function person(p, f, pos, Q0) {
+    const { i } = p, tail = i === TEAM - 1, side = i % 2 ? 1 : -1, J = p.r.J, H = J.hips[1], same = p.same, b = p.b || body(p, f), t = v.time, dt = dtNow, k1 = b.k * 0.37;
     p.root.s = tail || same ? 1 : 1 + ((i * 37) % 7 - 3) * 0.008; const s = p.root.s;
     const r0 = -f * (FRONT + GAP * i + (tail ? 0.35 : 0)); p.root.f = f; p.root.x = side * (tail ? 0.27 : 0.25); p.root.z = r0 + pos;
-    const w = same ? 0 : (i * 1.7) % 1, t = v.time, tr = Q.tremble ? Math.sin(t * 62 + i * 2) * 0.007 * Q.tremble : 0, sway = Math.sin(t * 5.2 + (same ? 0 : i * 0.5)) * 0.018 * Q.effort;
-    const hop = Q.cheer ? Math.abs(Math.sin(t * 7.5 + i * 0.8)) * 0.12 * Q.cheer : 0, ropeSide = -side * f;   // 自分から見て、綱がある側
-    P.hip[0] = 0; P.hip[1] = lerp(H * (1 - 0.30 * Q.crouch), 0.14, Q.fall) + hop + tr; P.hip[2] = lerp(-0.08 - 0.52 * Q.lean + sway, -0.42, Q.fall);
-    P.lean = lerp(0.95 * Q.lean + sway * 1.5, 0.75, Q.fall) + (w - 0.5) * 0.08; P.curl = lerp(0.30 * Q.effort + 0.05, 0.45, Q.fall) - 0.22 * Math.max(0, Q.raise) + Q.droop * 0.75;
-    P.twist = ropeSide * -0.10 * (1 - Q.cheer) * Q.grip; P.raise = 0.085 * Q.raise + tr * 1.5; P.puff = 0.20 * Math.max(0, Q.raise); P.reach = 0.05 * Q.effort + 0.06 * Q.stumble;
-    P.head = lerp(P.lean * 0.45, 0.30, Math.max(0, Q.raise)) + Q.effort * (0.10 + 0.22 * v.surge * (f > 0 ? 1 : 0)) - 0.55 * Q.droop - 0.25 * Q.stumble + tr * 3; P.turn = (w - 0.5) * 0.18 * (1 - Q.cheer);
+    // 体の大きな動きは少しずつ遅れてついていく。肩と口（吸う合図）は、全員すぐに動く
+    b.wait = Math.max(0, b.wait - dt); const q = b.q, kf = 1 - Math.exp(-dt * (b.wait > 0 ? 2 : b.rate));
+    for (const n of LAG) { const to = Q0[n] * (n === 'stumble' ? b.st : n === 'lean' || n === 'crouch' ? b.amp : 1); q[n] = b.fresh ? to : q[n] + (to - q[n]) * (n === 'cheer' || n === 'droop' ? 1 - Math.exp(-dt * (3 + b.knee * 6)) : kf); }
+    const Q = { ...Q0, ...q }; Q.fall *= same ? 1 : 0.62 + 0.38 * smooth(b.h(8) * 2);                     // 尻もちをつく人と、片ひざで残る人
+    const quiet = 1 - Math.max(Q.cheer, Q.droop), w = same ? 0 : b.h(9), tr = Q.tremble ? Math.sin(t * (54 + b.h(10) * 16) + i * 2) * 0.006 * Q.tremble : 0;
+    // 掛け声に合わせた引きの波。少しずつずれる
+    const beat = Math.max(0, Math.sin(t * (f > 0 ? 5.6 : 6.8) - (same ? 0 : i * 0.16 + b.h(11) * 0.9))) ** 2 * Q.effort * quiet, ropeSide = -side * f;
+    const heave = beat * (f > 0 ? 0.05 : 0.10), sway = wob(t, k1) * 0.035 * quiet; b.tw *= Math.exp(-dt * 3.2);
+    const style = b.cheer, hop = Q.cheer && style !== 2 ? Math.max(0, Math.sin(t * (6.3 + b.h(12) * 1.8) + b.k)) * (0.07 + 0.10 * b.knee) * Q.cheer : 0, squat = Q.droop * (b.sad === 3 ? 1 : 0);
+    const lean = Q.lean + heave + sway * 0.6, crouch = Math.max(0, Q.crouch + beat * 0.14 + wob(t * 1.3, k1 + 3) * 0.07 * quiet + squat * 1.7 + (hop < 0.02 ? 0.22 * Q.cheer * (style === 2 ? 0.3 : 1) : 0));
+
+    // ---- 足：踏んだら動かさず、体から離れすぎたら1歩ずつ踏みかえる ----
+    const want = e => 0.03 + 0.34 * lean + (e === (b.k & 1) ? -0.11 : 0.11) * (0.6 + Q.lean) + (e ? -0.02 : 0.02), toW = z => p.root.z + f * s * z, toL = z => (z - p.root.z) * f / s;
+    const err = [0, 1].map(e => { const F = b.feet[e]; if (b.fresh || Math.abs(toL(F.w) - want(e)) > 1.2) { F.w = toW(want(e)); F.t = 1; } return toL(F.w) - want(e); });
+    const go = (e, extra = 0) => { const F = b.feet[e]; b.n++; F.a = F.w; F.b = toW(want(e) + (same ? 0 : (hash(b.k + b.n * 3.1) - 0.5) * 0.07)) + extra; F.x0 = F.x; F.x1 = same ? 0 : (hash(b.k + b.n * 5.3) - 0.5) * 0.07; F.t = 0; F.T = clamp(0.26 - Math.abs(err[e]) * 0.18, 0.13, 0.26); };
+    const vel = b.fresh ? 0 : (p.root.z - b.z) / Math.max(dt, 1e-3); b.z = p.root.z; b.next -= dt;
+    if (Q.fall < 0.3 && hop < 0.02 && b.feet[0].t >= 1 && b.feet[1].t >= 1) {
+      const e = Math.abs(err[0]) > Math.abs(err[1]) ? 0 : 1;
+      if (Math.abs(err[e]) > 0.15) go(e, vel * 0.16); else if (b.next < 0) { b.next = 1.1 + hash(b.k + b.n) * 2.4; if (quiet > 0.5) go(b.n & 1); }        // 時々、足場を固めなおす
+    }
+    let lifted = 0, carry = 0; const lift = [0, 0];
+    for (let e = 0; e < 2; e++) {
+      const F = b.feet[e]; if (F.t < 1) { F.t = Math.min(1, F.t + dt / F.T); const u = smooth(F.t); F.w = lerp(F.a, F.b, u); F.x = lerp(F.x0, F.x1, u); lift[e] = Math.sin(F.t * Math.PI); lifted += (e ? -1 : 1) * lift[e]; if (F.t >= 1 && Math.abs(F.b - F.a) > 0.16 && Math.random() < 0.6) puff(p.root.x + (e ? -0.13 : 0.13) * f, 0.05, F.w, rnd(0.3), 0.18, f * 0.25, 0.16, 0.22, 0.6); }
+      let l = toL(F.w); const c = clamp(l, want(e) - 0.40, want(e) + 0.40); if (c !== l) { F.w = toW(c); if (F.t < 1) { F.a = F.b = F.w; } if (Math.random() < dt * 14) puff(p.root.x + rnd(0.3), 0.05, F.w, rnd(0.4), 0.25, f * 0.5, 0.2, 0.28, 0.7); l = c; }   // 引きずられて、足がすべる
+      if (hop > 0.02) { F.w += (toW(want(e)) - F.w) * (1 - Math.exp(-dt * 12)); l = toL(F.w); }
+      const Fp = P.feet[e], sg = e ? -1 : 1; Fp[0] = sg * (0.13 + 0.05 * Q.crouch + 0.04 * squat) + F.x; Fp[1] = J.footL[1] + lift[e] * (0.05 + 0.05 * b.knee) + hop * (e === (b.k & 1) ? 1 : 0.86) + 0.03 * Q.lean * (e ? 0 : 1); Fp[2] = lerp(l, 0.42 + (e ? 0 : 0.12) - 0.25 * (1 - Q.fall), Q.fall);
+      P.toe[e] = 0.10 + 0.42 * Q.lean * (e ? 0.6 : 1) * (1 - lift[e]) - 0.25 * lift[e] * clamp(1 - Q.lean) + 0.7 * Q.fall - (hop > 0.02 ? 0.5 * Q.cheer : 0); carry += (l - want(e)) / 2;
+    }
+    // ---- 腰と上体：残った足のほうへ体重が移り、足に少し遅れてついていく ----
+    P.hip[0] = clamp(-lifted, -1, 1) * 0.035 + wob(t * 0.9, k1 + 7) * 0.022 * quiet; P.hip[1] = lerp(H * (1 - 0.30 * crouch), 0.14 + 0.10 * (1 - Q.fall), Q.fall) + hop + tr - Math.abs(lifted) * 0.012; P.hip[2] = lerp(-0.08 - 0.52 * lean + sway + clamp(carry, -0.25, 0.25) * 0.42, -0.42, Q.fall) - squat * 0.12;
+    P.lean = lerp(0.95 * lean + sway * 1.2 - clamp(carry, -0.3, 0.3) * 0.30, 0.75, Q.fall) + (w - 0.5) * 0.09; P.curl = lerp(0.30 * Q.effort + 0.05 + beat * 0.10, 0.45, Q.fall) - 0.22 * Math.max(0, Q.raise) + Q.droop * [0.75, 1.0, 0.1, 0.85][b.sad];
+    P.twist = ropeSide * -0.10 * (1 - Q.cheer) * Q.grip + b.tw * quiet + wob(t * 1.1, k1 + 5) * 0.07 * quiet + (Q.cheer ? Math.sin(t * 3 + b.k) * 0.14 * Q.cheer : 0); P.raise = 0.085 * Q.raise + tr * 1.5; P.puff = 0.20 * Math.max(0, Q.raise); P.reach = 0.05 * Q.effort - 0.03 * beat + 0.06 * Q.stumble;
+    // 顔：相手を見たり、足もとや横の仲間を見たりする
+    b.lookAt -= dt; if (b.lookAt < 0) { b.n++; b.lookAt = 0.9 + hash(b.k + b.n * 2.3) * 2.8; b.look = same ? 0 : (hash(b.k + b.n * 1.7) - 0.5) * (Q.cheer || Q.droop ? 1.1 : f > 0 ? 0.34 : 0.6); } b.turn += (b.look - b.turn) * (1 - Math.exp(-dt * 5));
+    P.head = lerp(P.lean * 0.45, 0.30, Math.max(0, Q.raise)) + Q.effort * (0.10 + 0.22 * v.surge * (f > 0 ? 1 : 0)) + beat * 0.12 - [0.55, 0.25, -0.30, 0.65][b.sad] * Q.droop - 0.25 * Q.stumble + tr * 3 + wob(t * 1.6, k1 + 9) * 0.06 * quiet; P.turn = b.turn;
     P.mouth = clamp(Q.mouth + tr * 4); P.elbow = null;
     P.grip = Q.grip > 0.5;
     for (let e = 0; e < 2; e++) {
-      const sg = e ? -1 : 1, h = P.hands[e];
-      if (P.grip) { const zl = (P.hip[2] - Math.sin(P.lean - P.curl * 0.5) * 0.5) * s + (e === (ropeSide > 0 ? 0 : 1) ? 0.27 : 0.45) - 0.24 * clamp(1 - Q.lean * 1.6) + 0.05 * Q.stumble; h[0] = -p.root.x * f / s; h[1] = ropeY(r0 + f * zl) / s; h[2] = zl / s; }
-      else if (Q.cheer > 0.3) { h[0] = sg * (0.34 + 0.04 * Math.sin(t * 9 + i)); h[1] = J.neck[1] + 0.46 + hop; h[2] = 0.08; P.elbow = [sg, -0.1, 0.2]; }
-      else { h[0] = sg * 0.24; h[1] = H * 0.80; h[2] = 0.22; P.elbow = [sg, 0, -0.6]; }
-      // 踏んだ足は地面に残り、動いた分だけ踏みかえる
-      const u = (((pos * f + (e ? 0.27 : 0) + i * 0.17) / 0.54) % 1 + 1) % 1, moving = 1, plant = u < 0.78 ? 0.5 - u / 0.78 : -0.5 + (u - 0.78) / 0.22, lift = u < 0.78 ? 0 : Math.sin((u - 0.78) / 0.22 * Math.PI) * moving, F = P.feet[e];
-      const fz = lerp(0.03 + 0.34 * Q.lean + (e ? -0.10 : 0.10) * (0.6 + Q.lean) + plant * 0.26, 0.42 + (e ? 0 : 0.12), Q.fall);
-      F[0] = sg * (0.13 + 0.05 * Q.crouch); F[1] = J.footL[1] + lift * 0.10 + hop + 0.03 * Q.lean * (e ? 0 : 1); F[2] = fz; P.toe[e] = 0.10 + 0.42 * Q.lean * (e ? 0.6 : 1) * (1 - lift) + 0.7 * Q.fall;
+      const sg = e ? -1 : 1, h = P.hands[e], c = b.hand[e];
+      if (P.grip) {
+        // 手は綱をつかんだまま。体が動いてもすぐには滑らず、腕が伸び縮みする
+        const zl = (P.hip[2] - Math.sin(P.lean - P.curl * 0.5) * 0.5) * s + (e === (ropeSide > 0 ? 0 : 1) ? 0.27 : 0.45) - 0.24 * clamp(1 - Q.lean * 1.6) + 0.05 * Q.stumble; b.hz[e] = b.fresh ? zl : clamp(b.hz[e] + (zl - b.hz[e]) * (1 - Math.exp(-dt * 5)), zl - 0.10, zl + 0.10);
+        h[0] = -p.root.x * f / s; h[1] = ropeY(r0 + f * b.hz[e]) / s; h[2] = b.hz[e] / s; c[0] = h[0]; c[1] = h[1]; c[2] = h[2]; continue;
+      }
+      let to; const beatC = Math.sin(t * (7 + b.h(13) * 3) + b.k + e * 0.4);
+      if (Q.cheer > 0.3) {
+        if (style === 0 || style === 2) { to = [sg * (0.30 + 0.07 * b.knee + 0.05 * beatC), J.neck[1] + 0.44 + hop + 0.03 * beatC, 0.08]; P.elbow = [sg, -0.1, 0.2]; }                        // 両手を上げる
+        else if (style === 1) { to = e === (b.k & 1) ? [sg * 0.26, J.neck[1] + 0.30 + 0.14 * beatC + hop, 0.16] : [sg * 0.30, H * 1.12 + hop, 0.16]; P.elbow = [sg, -0.4, -0.1]; }              // こぶしを突き上げる
+        else { to = [sg * (0.05 + 0.09 * Math.max(0, beatC)), J.neck[1] + 0.02 + hop, 0.36]; P.elbow = [sg, -0.6, 0]; }                                                                    // 手をたたく
+      } else if (Q.droop > 0.3 && b.sad === 1) { to = [sg * 0.17, H * 0.62, 0.30]; P.elbow = [sg, 0.1, -0.2]; }                      // ひざに手をつく
+      else if (Q.droop > 0.3 && b.sad === 2) { to = [sg * 0.13, J.neck[1] + 0.24, 0.02]; P.elbow = [sg, 0.2, 0.3]; }                  // 頭をかかえる
+      else { to = [sg * 0.24, H * 0.80 + sway, 0.18]; P.elbow = [sg, 0, -0.6]; }
+      const kh = 1 - Math.exp(-dt * 11); for (let n = 0; n < 3; n++) h[n] = c[n] = c[n] + (to[n] - c[n]) * kh;
     }
+    b.fresh = false;
     p.pose(P);
     if (tail) { const m = p.sk.boneMatrices, k = 7 * 16, q = J.uarmL; v.ay[f > 0 ? 'foe' : 'own'] = lerp(v.ay[f > 0 ? 'foe' : 'own'], clamp((m[k + 1] * q[0] + m[k + 5] * q[1] + m[k + 9] * q[2]) / 2 + m[k + 13] + 0.02, 0.9, 1.5), 0.3); }
     // 口もと（世界の座標）
-    if (Q.breath) { const m = p.sk.boneMatrices, k = 4 * 16, q = [J.jaw[0], J.jaw[1] - 0.02, J.jaw[2] + 0.11]; Q.breath((m[k] * q[0] + m[k + 4] * q[1] + m[k + 8] * q[2]) / 2 + m[k + 12], (m[k + 1] * q[0] + m[k + 5] * q[1] + m[k + 9] * q[2]) / 2 + m[k + 13], (m[k + 2] * q[0] + m[k + 6] * q[1] + m[k + 10] * q[2]) / 2 + m[k + 14], i); }
+    if (Q0.breath) { const m = p.sk.boneMatrices, k = 4 * 16, q = [J.jaw[0], J.jaw[1] - 0.02, J.jaw[2] + 0.11]; Q0.breath((m[k] * q[0] + m[k + 4] * q[1] + m[k + 8] * q[2]) / 2 + m[k + 12], (m[k + 1] * q[0] + m[k + 5] * q[1] + m[k + 9] * q[2]) / 2 + m[k + 13], (m[k + 2] * q[0] + m[k + 6] * q[1] + m[k + 10] * q[2]) / 2 + m[k + 14], i); }
   }
 
   const base = { lean: 0, crouch: 0, raise: 0, tremble: 0, stumble: 0, fall: 0, mouth: 0, cheer: 0, droop: 0, effort: 0, grip: 1, breath: null };
@@ -173,7 +221,7 @@ export async function createScene(canvas, light, onProgress) {
     dg.attributes.position.needsUpdate = dg.attributes.a.needsUpdate = dg.attributes.w.needsUpdate = true;
 
     // ---- カメラ ----
-    ease('camZ', m.pos * 0.55, 5);
+    ease('camZ', m.pos * 0.72, 5);
     const sk = calm ? 0 : v.shake * 0.035, w = smooth(win * 1.05), n = calm ? 0 : v.near * 0.35, X = Math.sin(v.time * 47) * sk, Y = Math.cos(v.time * 41) * sk, c = wide ? cam.wide : cam.tall, up2 = demo ? c.title : 0;
     camera.position.set(lerp(c.x - n * 0.5, 2.5, w) + X, lerp(c.y - n * 0.5, 1.75, w) + Y, lerp(c.z - n + v.camZ, m.pos - 1.9, w));
     camera.lookAt(lerp(c.lx, 0.1, w), lerp(c.ly + up2, wide ? 0.8 : 0.35, w), lerp(c.lz + v.camZ, m.pos + 3.0, w));
@@ -199,12 +247,13 @@ export async function createScene(canvas, light, onProgress) {
   }
 
   return {
-    frame, resize, pace, renderer, cam, setTeam, v,
+    people: () => ({ own, foe }), frame, resize, pace, renderer, cam, setTeam, v,
     kick(e) {
+      if (e.gain) { jolt(e.gain > 0 ? foe : own, 1); jolt(e.gain > 0 ? own : foe, 0.4); }
       if (e.type === 'heave') v.heave = 1;
       if (e.gain > 0) { v.hit = { perfect: 1, start: 0.7, break: 1.25 }[e.type] ?? 0.55; v.shake = v.hit * 1.2; kickDust(own, -1, e.type === 'break' ? 26 : 12, 1.5); kickDust(foe, 1, e.type === 'break' ? 26 : 8, 1.3); }
       if (e.type === 'slip') { v.shake = 0.9; kickDust(own, -1, 22, 1.6); } if (e.type === 'surge') { v.shake = 0.8; kickDust(foe, 1, 18, 1.6); }
     },
-    reset() { for (const k of ['hit', 'fall', 'over', 'shake', 'slack', 'slackV', 'own', 'camZ', 'near', 'surge', 'brk', 'down', 'low', 'heave']) v[k] = 0; },
+    reset() { for (const k of ['hit', 'fall', 'over', 'shake', 'slack', 'slackV', 'own', 'camZ', 'near', 'surge', 'brk', 'down', 'low', 'heave']) v[k] = 0; for (const p of [...own, ...foe]) p.b = null; },
   };
 }

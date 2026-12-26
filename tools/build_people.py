@@ -55,7 +55,7 @@ def target(name):
     return d
 
 # 力んだ顔：眉を寄せ、目を細め、口を横に引く（MakeHuman の表情データの足し合わせ）
-STRAIN = sum(k * target('../expression/units/asian/' + n) for n, k in [('eyebrows-left-down', .9), ('eyebrows-right-down', .9), ('eye-left-slit', .8), ('eye-right-slit', .8), ('nose-left-elevation', .7), ('nose-right-elevation', .7), ('mouth-retraction', .7), ('mouth-depression-retraction', .5), ('nose-compression', .4)])
+STRAIN = sum(k * target('../expression/units/asian/' + n) for n, k in [('eyebrows-left-down', .9), ('eyebrows-right-down', .9), ('eye-left-slit', .4), ('eye-right-slit', .4), ('nose-left-elevation', .7), ('nose-right-elevation', .7), ('mouth-retraction', .7), ('mouth-depression-retraction', .5), ('nose-compression', .4)])
 
 def laplace(P, faces, n, keep=0.0):
     e = np.vstack([faces[:, [i, (i + 1) % 4]] for i in range(4)]); e = e[e[:, 0] != e[:, 1]]
@@ -97,7 +97,7 @@ def drape(pc, bodyP, bodyF, pin, loose, cuts, frames=26):
     return Piece(P, fs, uv, W / np.maximum(W.sum(1, keepdims=True), 1e-6), pc.kind, A.reshape(-1, 3))
 
 class Piece:   # 頂点・面・面ごとのUV・骨の重み・塗り分け番号・塗り分け用の値(3つ)
-    def __init__(s, P, faces, uv, W, kind, A): s.P, s.F, s.uv, s.W, s.kind, s.A = P, faces, uv, W, kind, A; s.B = s.R = s.S = None
+    def __init__(s, P, faces, uv, W, kind, A): s.P, s.F, s.uv, s.W, s.kind, s.A = P, faces, uv, W, kind, A; s.B = s.R = s.S = s.M = s.E = None
 def sub(P, mask_f, uvf, kind, A=None):
     f = F[mask_f]; ids, inv = np.unique(f, return_inverse=True)
     return ids, Piece(P[ids], inv.reshape(f.shape), uvf(VT[FT[mask_f]]), W0[ids], kind, np.zeros((len(ids), 3)) if A is None else A[ids])
@@ -169,9 +169,22 @@ def build(name, o):
         red_ += gs(j['farm' + q], .055, .5) + gs(j['shin' + q], .075, .55)
         for fi in range(2, 6): red_ += gs(J(f'finger{fi}-1.{q}____head') , .014, .5) + gs(J(f'finger{fi}-3.{q}____tail'), .014, .6)
     pc.R = np.clip(red_, 0, 1)[ids]
+    # 唇（口のふちからの距離）と、まぶたのふち（目玉に触れている所）
+    rim_ = np.intersect1d(np.unique(F[cave]), np.unique(F[body & ~cave])); rim_ = rim_[(P[rim_, 2] > ec[2] - .02) & (np.abs(P[rim_, 0]) < .035)]; dl = np.min(np.linalg.norm(P[ids][:, None] - P[rim_][None], axis=2), 1); my = P[rim_, 1].mean(); lh = np.where(P[ids, 1] > my, .0075, .0095) * np.clip(1.15 - (np.abs(P[ids, 0]) / .030) ** 2, .15, 1)
+    pc.M = np.clip(1.5 - dl / lh, 0, 1); pc.E = np.zeros(len(ids))
+    for c, g_ in ((eyeL, 'helper-l-eye'), (eyeR, 'helper-r-eye')):
+        er = np.linalg.norm(P[np.unique(F[G == g_])] - c, axis=1).max(); d_ = np.linalg.norm(P[ids] - c, axis=1) - er; pc.E = np.maximum(pc.E, sst(.0032, .0008, d_) * (P[ids, 2] > c[2]) * np.where(P[ids, 1] > c[1], 1., .45))
+    # 顔の正面だけ、画像の空いている広い場所へ移して細かく描く
+    th = np.arctan2(P[:, 0], P[:, 2] - (ec[2] - .075)); fn = nrm(np.cross(P[F[msk]][:, 1] - P[F[msk]][:, 0], P[F[msk]][:, 2] - P[F[msk]][:, 0])); cen = P[F[msk]].mean(1); rad = nrm((cen - [0, 0, ec[2] - .075]) * [1, 0, 1])
+    fv = (np.abs(th) < 1.0) & (P[:, 1] > ec[1] - .125) & (P[:, 1] < ec[1] + .062) & (P[:, 2] > ec[2] - .055) & head; fm = fv[F[msk]].all(1) & ~cave[msk] & ((fn * rad).sum(1) > .12)
+    use_ = body | np.isin(G, ['helper-l-eye', 'helper-r-eye']); bv_ = BVHTree.FromPolygons([tuple(v) for v in P], [tuple(int(i) for i in t) for t in F[use_]])
+    for i in np.nonzero(fm)[0]: fm[i] = bv_.ray_cast(Vector(cen[i] + rad[i] * .0012), Vector(rad[i]), .25)[0] is None      # まぶたの裏など、外から見えない面は入れない
+    q_ = F[msk][fm]; pc.uv[fm] = np.stack([(202.5 + th[q_] / 1.0 * 109) / 1024, 1 - (592 - (P[q_, 1] - ec[1] + .125) / .187 * 322) / 1024], 2); pc.face = np.zeros(len(ids), bool); pc.face[np.unique(pc.F[fm])] = True
     for e, c in (('helper-l-eye', eyeL), ('helper-r-eye', eyeR)):
-        A = (P - c) / (np.abs(P[np.unique(F[G == e])] - c).max()); ids, pc = sub(P, G == e, L, 1, A); pc.uv = (pc.A[pc.F][..., :2] * .48 + .5) * .026 + [.4705, .003]; pc.W[:] = 0; pc.W[:, bones['head']] = 1; pieces.append(pc)
-    ids, pc = sub(P, G == 'helper-upper-teeth', L, 2); pc.uv = pc.uv * 0 + [.483, .043]; pc.W[:] = 0; pc.W[:, bones['head']] = 1; pieces.append(pc)
+        A = (P - c) / (np.abs(P[np.unique(F[G == e])] - c).max()); ids, pc = sub(P, G == e, L, 1, A); pc.uv = (pc.A[pc.F][..., :2] * .48 + .5) * .055 + [.1675, .7456]; pc.W[:] = 0; pc.W[:, bones['head']] = 1; pieces.append(pc)
+    # のどの奥をふさぐ板（口を大きく開けた時に、頭の裏側が透けないように）
+    tp = P[np.unique(F[np.isin(G, ['helper-upper-teeth', 'helper-lower-teeth'])])]; gx, gy = np.meshgrid(np.linspace(-.034, .034, 3), tp[:, 1].mean() + np.linspace(-.040, .028, 3)); pl = grid(np.stack([gx, gy, np.full((3, 3), tp[:, 2].min() + .004)], 2), .420, .080, .424, .084, 'head', 11); pl.face = np.ones(9, bool); pieces.append(pl)
+    for g_, bn in (('helper-upper-teeth', 'head'), ('helper-lower-teeth', 'jaw')): tz = P[F].mean(1)[:, 2]; ids, pc = sub(P, (G == g_) & (tz > tz[G == g_].max() - .016), L, 2); pc.uv = (pc.uv - .25) * .004 + [.483, .043]; pc.W[:] = 0; pc.W[:, bones[bn]] = 1; pc.face = np.ones(len(ids), bool); pieces.append(pc)
 
     def cloth(mask, off, smooth, kind, attr, cuts=()):
         ids, pc = sub(P, FM(mask, 4), RT if kind == 3 else RB, kind, attr); base = laplace(pc.P, pc.F, smooth); n = normals(base, pc.F)
@@ -232,12 +245,12 @@ def build(name, o):
     fr = lambda az: (1 + np.cos(az)) / 2           # 正面で1、後ろで0
     sd = lambda az: np.abs(np.sin(az))
     def line(az):   # 額 → もみあげ → うなじ
-        g_ = abs(np.degrees((az + np.pi) % (2 * np.pi) - np.pi)); k_ = sst(54, 76, g_); return 32 * (1 - k_) + k_ * (-14 + 12 * np.exp(-((g_ - 100) / 11) ** 2) - 36 * sst(108, 165, g_))
+        g_ = abs(np.degrees((az + np.pi) % (2 * np.pi) - np.pi)); k_ = sst(54, 76, g_); return (20 if happi else 26) * (1 - k_) + k_ * (-14 + 12 * np.exp(-((g_ - 100) / 11) ** 2) - 36 * sst(108, 165, g_))
     H = shell(line, lambda az: 89, 11, 32, lambda r, az: .0005 + .013 * min(1, r * 2.6) + .0025 * np.sin(az * 7 + r * 9) * min(1, r * 2), 1)
     pieces.append(grid(H, .505, .75, .66, .995, 'head', 6, True, np.stack([np.tile(np.cos(np.arange(32) * np.pi / 16), (11, 1)), np.tile(np.sin(np.arange(32) * np.pi / 16), (11, 1)), np.tile(np.linspace(0, 1, 11)[:, None], (1, 32))], 2)))
     # 毛束：額、もみあげ、えりあしに、先の細い束を重ねて、帽子のような輪郭をくずす
     rg = np.random.default_rng(len(name) * 7 + ord(name[0]) + ord(name[-1])); cap_ = not happi; tf = []
-    for a in np.linspace(-58, 58, 17): tf.append((a + rg.uniform(-3, 3), 17 if happi else 15, rg.uniform(9, 17) if o['age'] != 'old' else rg.uniform(3, 7), rg.uniform(4.5, 6.5), rg.uniform(-7, 7)))
+    for a in np.linspace(-60, 60, 27): tf.append((a + rg.uniform(-3, 3), 10.5 if happi else 15, rg.uniform(*((4, 11) if happi else (7, 17))) if o['age'] != 'old' else rg.uniform(3, 7), rg.uniform(3, 4.6), rg.uniform(-9, 9)))
     for sg in (-1, 1):
         for a in np.linspace(64, 82, 5): tf.append((sg * a, 10, rg.uniform(20, 32) if o['sex'] == 'female' else rg.uniform(17, 24), 5, sg * rg.uniform(-4, 1)))
         for a in np.linspace(112, 176, 8): tf.append((sg * (a + rg.uniform(-3, 3)), -28, rg.uniform(14, 22), 6.5, rg.uniform(-6, 6)))
@@ -247,7 +260,7 @@ def build(name, o):
             t = r / 4; el = np.radians(e0 - ln * t)
             for c in range(3):
                 az = np.radians(a0 + le * t * t + (1 - c) * wd * (1 - t * .93) ** .8); d = np.array([np.sin(az) * np.cos(el), np.sin(el), np.cos(az) * np.cos(el)]); h = tree.ray_cast(Vector(hc + d * .3), Vector(-d), .3)
-                g3[r, c] = hc + d * ((.3 - h[3] if h[0] else .09) + .0035 + (.0045 if c == 1 else 0) + .0045 * np.sin(t * 2.6)); at3[r, c] = [np.cos(a0 * .3 + c * .22), np.sin(a0 * .3 + c * .22), t * .5]
+                g3[r, c] = hc + d * ((.3 - h[3] if h[0] else .09) + .0035 + (.0045 if c == 1 else 0) * min(1, t * 3) + .0045 * np.sin(t * 2.6)); at3[r, c] = [np.cos(a0 * .3 + c * .22), np.sin(a0 * .3 + c * .22), t * .5]
         pieces.append(grid(g3, .51, .80, .655, .985, 'head', 6, False, at3))
     if o['tail']:
         n, q = 9, 8; tl = np.zeros((n, q, 3)); back = hc + [0, .035, -.105]
@@ -256,7 +269,7 @@ def build(name, o):
             for b in range(q): e = 2 * np.pi * b / q; tl[a, b] = c + [np.cos(e) * r, np.sin(e) * r * .6, np.sin(e) * r]
         pieces.append(grid(tl, .505, .75, .66, .995, 'head', 6, True, np.stack([np.tile(np.cos(np.arange(8) * np.pi / 4), (9, 1)), np.tile(np.sin(np.arange(8) * np.pi / 4), (9, 1)), np.tile(np.linspace(0, 1, 9)[:, None], (1, 8))], 2)))
     if happi:
-        B = shell(lambda az: 9 - 9 * (1 - fr(az)), lambda az: 24 - 9 * (1 - fr(az)), 4, 32, lambda r, az: .017 + .004 * np.sin(np.pi * r), 3)
+        B = shell(lambda az: 9 - 9 * (1 - fr(az)), lambda az: 24 - 9 * (1 - fr(az)), 4, 32, lambda r, az: .0125 + .003 * np.sin(np.pi * r), 3)
         pieces.append(grid(B, .67, .76, .99, .80, 'head', 7, True))
         kn = hc + [0, .02, -.128]
         for s in (-1, 1):
@@ -284,6 +297,8 @@ def mesh(pieces, nm):
     for f, u, q in zip(fs, uv, faces): U += [u[list(f).index(v)] for v in q]
     L.data.foreach_set('uv', np.array(U).ravel()); at = me.attributes.new('A', 'FLOAT_VECTOR', 'POINT'); at.data.foreach_set('vector', A.astype('f').ravel())
     bb = me.attributes.new('B', 'FLOAT', 'POINT'); bb.data.foreach_set('value', np.concatenate([p.B if p.B is not None else np.zeros(len(p.P)) for p in pieces]).astype('f'))
+    for an in 'ME':
+        rr = me.attributes.new(an, 'FLOAT', 'POINT'); rr.data.foreach_set('value', np.concatenate([getattr(p, an) if getattr(p, an) is not None else np.zeros(len(p.P)) for p in pieces]).astype('f'))
     rr = me.attributes.new('R', 'FLOAT', 'POINT'); rr.data.foreach_set('value', np.concatenate([p.R if p.R is not None else np.zeros(len(p.P)) for p in pieces]).astype('f'))
     me.polygons.foreach_set('material_index', K.astype('i')); me.polygons.foreach_set('use_smooth', np.ones(len(faces), bool))
     ob = bpy.data.objects.new(nm, me); bpy.context.scene.collection.objects.link(ob)
@@ -338,25 +353,27 @@ def mats(o):
         c = mix(ss(.35, .7, e['noise'](28, 4)), D(sk, .93), (sk[0] * 1.03, sk[1] * .97, sk[2] * .95))
         # 大きなむら、毛穴、そばかす、日焼け
         c = mix(mul(e, ss(.52, .72, e['noise'](9, 3)), .45), c, (sk[0] * .97, sk[1] * .84, sk[2] * .78)); c = mix(mul(e, ss(.5, .68, e['noise'](1100, 1)), .20), c, D(sk, .72))
-        c = mix(mul(e, ss(.70, .76, e['noise'](190, 1)), .30), c, (sk[0] * .60, sk[1] * .42, sk[2] * .34)); c = mix(mul(e, ss(.80, .83, e['noise'](75, 0)), .6), c, (sk[0] * .50, sk[1] * .36, sk[2] * .30))
+        c = mix(mul(e, ss(.70, .76, e['noise'](190, 1)), .30), c, (sk[0] * .60, sk[1] * .42, sk[2] * .34)); c = mix(mul(e, ss(.84, .87, e['noise'](110, 0)), .5), c, (sk[0] * .50, sk[1] * .36, sk[2] * .30))
         c = mix(mul(e, nt_(e, 'R'), .55), c, (sk[0] * 1.02, sk[1] * .66, sk[2] * .58))
         front = ss(-.3, 0, Z); ax = X    # X: 目の中心からの左右の距離（目の間隔が単位）
         cheek = mul(e, ss(.55, .1, ma('ABSOLUTE', ma('SUBTRACT', ax, .05))), ss(.38, .05, ma('ABSOLUTE', ma('ADD', Y, .55))), front, .38)
         c = mix(cheek, c, (sk[0] * 1.0, sk[1] * .72, sk[2] * .66))
         mid = ma('ADD', X, .5)            # 顔の中心線からの距離
-        lip = mul(e, ss(.40, .30, mid), ss(.125, .075, ma('ABSOLUTE', ma('ADD', Y, 1.11))), ss(-.05, .1, Z))
-        c = mix(ma('MULTIPLY', lip, .42 if o['sex'] == 'male' else .62), c, (.50, .20, .17) if o['sex'] == 'male' else (.62, .19, .18))
+        lip = ss(.15, .75, nt_(e, 'M'))
+        c = mix(ma('MULTIPLY', lip, .75 if o['sex'] == 'male' else .70), c, (sk[0] * .74, sk[1] * .42, sk[2] * .40) if o['sex'] == 'male' else (.62, .19, .18)); c = mix(mul(e, ss(.80, 1., nt_(e, 'M')), .55), c, (.22, .07, .06))
         arch = ma('ADD', .30, ma('MULTIPLY', -.32, ma('POWER', ma('ABSOLUTE', ma('SUBTRACT', ax, .08)), 2.0)))
-        brow = mul(e, ss(.105 if o['sex'] == 'male' else .07, .045 if o['sex'] == 'male' else .03, ma('ABSOLUTE', ma('SUBTRACT', Y, arch))), ss(.42, .33, ma('ABSOLUTE', ma('SUBTRACT', ax, .03))), front, .78)
+        brow = mul(e, ss(.105 if o['sex'] == 'male' else .07, .045 if o['sex'] == 'male' else .03, ma('ABSOLUTE', ma('SUBTRACT', Y, arch))), ss(.42, .33, ma('ABSOLUTE', ma('SUBTRACT', ax, .03))), front, ma('ADD', .52, ma('MULTIPLY', .34, ss(.30, .68, e['noise'](1300, 2, (.18, 1, .6))))))
         c = mix(brow, c, hr if not old else (.25, .23, .22))
-        lid = mul(e, ss(.36, .26, ma('ABSOLUTE', ax)), ss(.13, .06, ma('ABSOLUTE', ma('SUBTRACT', Y, .09))), front, .55)
-        c = mix(lid, c, D(sk, .38))
+        lid = mul(e, ss(.36, .26, ma('ABSOLUTE', ax)), ss(.13, .06, ma('ABSOLUTE', ma('SUBTRACT', Y, .09))), front, .30)
+        c = mix(lid, c, D(sk, .50)); c = mix(mul(e, ss(.25, .85, nt_(e, 'E')), .92), c, (.035, .020, .016))
         if o['sex'] == 'male': c = mix(mul(e, ss(.75, .55, mid), ss(-.75, -.95, Y), ss(-1.9, -1.6, Y), front, ma('ADD', .16, ma('MULTIPLY', .40, ss(.50, .62, e['noise'](900, 1))))), c, (.28, .25, .24))
         hl = nt_(e); return e['mix'](mul(e, ss(-.9, .5, hl), ss(.36, .62, e['noise'](420, 2, (1, 1, .25)))), c, D(hr, 1.1))
-    M(skin, (lambda e: e['ma']('ADD', e['noise'](160 if not old else 90, 4), e['ma']('MULTIPLY', .5, e['noise'](900, 1))), .4 if not old else .6, .002))
+    M(skin, (lambda e: e['ma']('ADD', e['noise'](160 if not old else 90, 4), e['ma']('MULTIPLY', .5, e['ma']('ADD', e['noise'](900, 1), e['noise'](2200, 1) if not old else e['ma']('MULTIPLY', 3., e['noise'](60, 3, (.25, 1, 1), 1.0))))), .4 if not old else .7, .002))
     def eye(e):
         r = e['ma']('SQRT', e['ma']('ADD', e['ma']('POWER', e['X'], 2.), e['ma']('POWER', e['Y'], 2.)))
-        c = e['mix'](e['ss'](.50, .46, r), (.62, .57, .53), (.050, .026, .014)); return e['mix'](e['ss'](.24, .2, r), c, (.004, .004, .004))
+        ma, ss, mix = e['ma'], e['ss'], e['mix']; ang = ma('ARCTAN2', e['Y'], e['X']); fib = ma('ADD', .5, ma('MULTIPLY', .5, ma('SINE', ma('ADD', ma('MULTIPLY', ang, 37.), ma('MULTIPLY', e['noise'](900, 2), 14.)))))
+        iris = mix(fib, (.075, .036, .016), (.20, .10, .045)); iris = mix(ss(.37, .45, r), iris, (.02, .011, .008)); white = mix(ss(.55, .95, r), (.80, .77, .74), (.66, .46, .42)); white = mix(mul(e, ss(.60, .66, e['noise'](500, 3)), .25), white, (.70, .30, .26))
+        c = mix(ss(.47, .43, r), white, iris); return mix(ss(.20, .17, r), c, (.004, .004, .004))
     M(eye, None); M(lambda e: (.82, .79, .72), None)
     # 服。赤=明るさ、緑=主な色の割合（色はゲーム側で決める）
     fold = lambda e, k=1: e['ma']('ADD', e['noise'](7 * k, 2, (1, 1, .55), 1.6), e['ma']('MULTIPLY', .45, e['noise'](19 * k, 2, (1, 1, .5), 1.2)))
@@ -397,10 +414,11 @@ def export(name, o, pieces, j):
     # 顔は細かく残し、ほかは減らす
     me = lo.data; hd = np.zeros(len(me.vertices)); co = np.array([v.co for v in me.vertices]); neck = j['neck'][1]
     vg = lo.vertex_groups.new(name='red'); hand = np.concatenate([p.W[:, [BONES.index('handL'), BONES.index('handR')]].sum(1) for p in pieces])
-    for i, c in enumerate(co): vg.add([i], float(np.where(c[2] > neck + .05 and c[1] < .03, .3, np.where(hand[i] > .5, .45, 1.))), 'REPLACE')
+    facev = np.concatenate([getattr(p, 'face', np.zeros(len(p.P), bool)) for p in pieces])
+    for i, c in enumerate(co): vg.add([i], float(0. if facev[i] else .97 if c[2] > neck + .05 and c[1] < .03 else .975 if hand[i] > .5 else 1.), 'REPLACE')
     bpy.context.view_layer.objects.active = lo; lo.select_set(True)
-    tri = sum(len(p.vertices) - 2 for p in me.polygons); want = 9400
-    d = lo.modifiers.new('d', 'DECIMATE'); d.ratio = want / tri; d.vertex_group = 'red'; d.vertex_group_factor = 2.; d.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
+    tri = sum(len(p.vertices) - 2 for p in me.polygons); want = 10400
+    d = lo.modifiers.new('d', 'DECIMATE'); d.ratio = want / tri; d.vertex_group = 'red'; d.vertex_group_factor = 60.; d.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
     kinds = {m_.name: [pl.material_index for pl in m_.polygons] for m_ in (hi.data, me)}
     img = lambda n, s, c: bpy.data.images.new(n, s, s, float_buffer=not c); me.materials.clear(); m = bpy.data.materials.new('t'); m.use_nodes = True; me.materials.append(m)
     def spread(m_, sign):
@@ -415,10 +433,11 @@ def export(name, o, pieces, j):
         kw = dict(pass_filter={'COLOR'}) if typ == 'DIFFUSE' else {}
         if typ == 'AO': spread(me, -1); b.use_selected_to_active = False; hi.select_set(False); hi.hide_render = True
         bpy.ops.object.bake(type=typ, **kw); a = np.zeros(size * size * 4, 'f'); im.pixels.foreach_get(a); a = a.reshape(size, size, 4)[::-1, :, :3]; res[typ] = a.reshape(1024, 2, 1024, 2, 3).mean((1, 3)) if size == 2048 else a
-    res['NORMAL'][:, :512] = res['NORMAL'][:, :512] * .5 + np.array([.5, .5, 1.]) * .5   # 肌は細かな凹凸をおさえる
+    fr_ = res['NORMAL'][262:598, 86:320].copy(); res['NORMAL'][:, :512] = res['NORMAL'][:, :512] * .5 + np.array([.5, .5, 1.]) * .5; res['NORMAL'][262:598, 86:320] = fr_ * .85 + np.array([.5, .5, 1.]) * .15   # 肌は細かな凹凸をおさえる
     ao = np.array(Image.fromarray((np.clip(res['AO'][..., 0], 0, 1) * 255).astype('u1')).resize((1024, 1024), 2)) / 255.; ao = .35 + .65 * ao ** .9
     c = res['DIFFUSE'] * np.where(np.indices((1024, 1024))[1][..., None] < 512, ao[..., None], np.stack([.45 + .55 * ao, np.ones_like(ao), np.ones_like(ao)], 2))
     hr = (slice(0, 256), slice(512, 682)); c[hr] = res['DIFFUSE'][hr] * ao[hr][..., None]
+    c[203:262, 170:230] = res['DIFFUSE'][203:262, 170:230]      # 目玉には陰を焼きこまない
     s = np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-6, 1) ** (1 / 2.4) - .055)
     Image.fromarray((np.clip(s, 0, 1) * 255).astype('u1')).save(f'{OUT}/{name}.jpg', quality=82, subsampling=0, optimize=True)
     Image.fromarray((np.clip(res['NORMAL'], 0, 1) * 255).astype('u1')).resize((1024, 1024), 1).save(f'{OUT}/{name}_n.jpg', quality=74, subsampling=0, optimize=True)

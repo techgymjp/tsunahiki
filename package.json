@@ -1,1 +1,1 @@
-{ "name": "tsunahiki", "private": true, "type": "module", "scripts": { "test": "node test/balance.mjs && node test/i18n.mjs", "start": "python3 -m http.server 8080" } }
+{ "name": "tsunahiki", "private": true, "type": "module", "scripts": { "test": "node test/balance.mjs && node test/duel.mjs && node test/i18n.mjs", "start": "python3 -m http.server 8080" } }

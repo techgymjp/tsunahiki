@@ -2,6 +2,7 @@ import { CFG, OPPONENTS, dailyOpponent } from './config.js';
 import { createMatch, heave, lower, press, release, step, stepFoe, surgingNow } from './sim.js';
 import { createScene } from './scene.js';
 import { createAudio } from './audio.js';
+import { createTwo } from './two.js';
 import { LANGS, TEXT, isRtl, pickLang } from './i18n.js';
 
 const SHARE_URL = 'https://techgymjp.github.io/tsunahiki/';
@@ -11,7 +12,7 @@ const touch = matchMedia('(pointer: coarse)').matches || !matchMedia('(any-hover
 document.body.classList.toggle('touch', touch);
 
 // ---- 言葉 ----
-let lang = pickLang(store.get('tsunahiki.lang'), navigator.languages || [navigator.language]), T = TEXT[lang], ready = false;
+let two = null, lang = pickLang(store.get('tsunahiki.lang'), navigator.languages || [navigator.language]), T = TEXT[lang], ready = false;
 const fill = (s, o) => s.replace(/\{(\w)\}/g, (_, k) => o[k]);
 for (const { code, name } of LANGS) $('lang').add(new Option(name, code));
 function setLang(code) {
@@ -19,7 +20,7 @@ function setLang(code) {
   document.documentElement.lang = code; document.documentElement.dir = isRtl(code) ? 'rtl' : 'ltr';
   document.title = T.title; $('lang').value = code;
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = T[e.dataset.t]; });
-  $('play').textContent = ready ? T.play : T.loading; names();
+  $('play').textContent = ready ? T.play : T.loading; names(); two?.words();
 }
 $('lang').onchange = e => { setLang(e.target.value); store.set('tsunahiki.lang', e.target.value); };
 
@@ -62,7 +63,9 @@ function startBout() {
 function pips() {
   for (const [id, n] of [['pipUs', tour.won], ['pipFoe', tour.lost]]) $(id).replaceChildren(...Array.from({ length: CFG.boutsToWin }, (_, i) => { const e = document.createElement('i'); if (i < n) e.className = 'on'; return e; }));
 }
-function title() { tour = null; m = createMatch(CFG, OPPONENTS[0]); scene?.setTeam(OPPONENTS[0]); scene?.reset(); names(); show('title'); }
+function title() { if (view === 'duel') { two.close(); scene?.endDuel(); } tour = null; m = createMatch(CFG, OPPONENTS[0]); scene?.setTeam(OPPONENTS[0]); scene?.reset(); names(); show('title'); }
+two = createTwo({ audio, text: () => T, fit, touch, onHome: title, onShare: shareText });
+$('two').onclick = () => { audio.unlock(); tour = null; scene.setTeam(OPPONENTS[0]); two.open(scene); show('duel'); };
 $('play').onclick = () => startTour(stage);
 $('again').onclick = () => startTour(stage);
 $('today').onclick = startToday;
@@ -73,29 +76,32 @@ $('back').onclick = $('home').onclick = title;
 let pointer = null, keyDown = false, baseY = 0, isLow = false;
 const put = (type, e) => queue.push({ type, at: Math.min(e?.timeStamp || performance.now(), performance.now()) });
 $('pad').addEventListener('pointerdown', e => {
+  if (view === 'duel') return two.down(e);
   if (view !== 'play' || pointer !== null || (e.pointerType === 'mouse' && e.button)) return;
   e.preventDefault(); audio.unlock(); pointer = e.pointerId; baseY = e.clientY; isLow = false; put('down', e);
 });
 // 押したままの上下。いちばん下がった所を基準にして、そこから上へ払えば「もうひと引き」
 addEventListener('pointermove', e => {
+  if (view === 'duel') return two.move(e);
   if (e.pointerId !== pointer) return; const d = e.clientY - baseY;
   if (d > CFG.dragDown) { baseY = e.clientY - CFG.dragDown; if (!isLow) { isLow = true; put('low', e); } }
   else if (d < -CFG.dragUp) { baseY = e.clientY; isLow = false; put('heave', e); }
   else if (isLow && d < CFG.dragDown * 0.3) { isLow = false; put('mid', e); }
 });
-const up = e => { if (e.pointerId === pointer) { pointer = null; put('up', e); } };
+const up = e => { two.up(e); if (e.pointerId === pointer) { pointer = null; put('up', e); } };
 addEventListener('pointerup', up); addEventListener('pointercancel', up);
 addEventListener('keydown', e => {
+  if (view === 'duel') return two.key(e, true);
   if (view === 'play' && (e.code === 'ArrowUp' || e.code === 'ArrowDown')) { e.preventDefault(); if (!e.repeat) put(e.code === 'ArrowUp' ? 'heave' : 'low', e); return; }
   if (e.code !== 'Space' || view !== 'play') return;
   e.preventDefault(); if (!e.repeat && !keyDown) { keyDown = true; put('down', e); }
 });
-addEventListener('keyup', e => { if (e.code === 'ArrowDown' && view === 'play') put('mid', e); if (e.code === 'Space' && keyDown) { e.preventDefault(); keyDown = false; put('up', e); } });
-const letGo = () => { if (pointer !== null || keyDown) { pointer = null; keyDown = false; put('up'); } };
+addEventListener('keyup', e => { if (view === 'duel') return two.key(e, false); if (e.code === 'ArrowDown' && view === 'play') put('mid', e); if (e.code === 'Space' && keyDown) { e.preventDefault(); keyDown = false; put('up', e); } });
+const letGo = () => { two.letGo(); if (pointer !== null || keyDown) { pointer = null; keyDown = false; put('up'); } };
 addEventListener('blur', letGo);
 document.addEventListener('visibilitychange', () => { letGo(); audio.sleep(document.hidden); last = clock = performance.now(); });
-document.addEventListener('contextmenu', e => { if (view === 'play') e.preventDefault(); });
-document.addEventListener('touchmove', e => { if (view === 'play') e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => { if (view === 'play' || view === 'duel') e.preventDefault(); });
+document.addEventListener('touchmove', e => { if (view === 'play' || view === 'duel') e.preventDefault(); }, { passive: false });
 addEventListener('resize', () => scene?.resize());
 
 // ---- 試合中の表示。変わった時だけ書きかえる ----
@@ -170,15 +176,16 @@ function showResult() {
   resultText = [`${T.title} – ${foeName()}${tour.day ? ' ' + tour.day.replaceAll('-', '/') : ''} ${tour.won}–${tour.lost} ${verdict}`, back, fill(T.statPerfect, { n: tour.perfects }), '#techgym'].filter(Boolean).join('\n');
   $('share').textContent = T.share; show('result'); if (final) audio.play('roar');
 }
-$('share').onclick = async () => {
+$('share').onclick = () => shareText(resultText, $('share'));
+async function shareText(body, button) {
   if (touch && navigator.share) {
-    try { await navigator.share({ text: resultText, url: SHARE_URL }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    try { await navigator.share({ text: body, url: SHARE_URL }); return; } catch (e) { if (e.name === 'AbortError') return; }
   }
-  const all = resultText + '\n' + SHARE_URL;
+  const all = body + '\n' + SHARE_URL;
   try { await navigator.clipboard.writeText(all); }
   catch { const a = document.createElement('textarea'); a.value = all; document.body.append(a); a.select(); document.execCommand('copy'); a.remove(); }
-  $('share').textContent = T.copied;
-};
+  button.textContent = T.copied;
+}
 
 // ---- 毎こま ----
 const STEP = 1 / 120, ACT = { down: press, up: release, low: m => lower(m, true), mid: m => lower(m, false), heave };
@@ -196,8 +203,9 @@ let shouted = -1, beatAt = 0;
 function loop(now) {
   requestAnimationFrame(loop);
   if (document.hidden || !scene) return;
-  if (view !== 'play' && touch && now - last < 30) return;         // 試合の外では、描く回数を半分に
+  if (view !== 'play' && !(view === 'duel' && two.phase === 'play') && touch && now - last < 30) return;         // 試合の外では、描く回数を半分に
   const dt = Math.max(0, (now - last) / 1000); last = now;
+  if (view === 'duel') { scene.pace(dt * 1000); two.frame(now, dt); return; }
   if (view === 'play') {
     advance(performance.now()); hud(); scene.pace(dt * 1000);
     const f = m.foe, live = !m.over && m.t >= 0, quiet = live && f.inhaling && !f.broken;
@@ -219,6 +227,6 @@ setLang(lang); show('title');
 let pct = 0;
 Promise.all([createScene($('c'), touch, v => { pct = Math.max(pct, Math.round(v * 100)); $('play').textContent = `${T.loading} ${pct}%`; }), audio.ready]).then(([sc]) => {
   scene = sc; scene.setTeam(OPPONENTS[0]); ready = true; last = performance.now(); requestAnimationFrame(loop);
-  document.body.classList.add('ready'); $('play').disabled = $('today').disabled = false; $('play').textContent = T.play;
+  document.body.classList.add('ready'); $('play').disabled = $('today').disabled = $('two').disabled = false; $('play').textContent = T.play;
 }).catch(e => { console.error(e); $('play').textContent = '↻'; $('play').disabled = false; $('play').onclick = () => location.reload(); });
-if (/[?&]test\b/.test(location.search)) window.game = { get m() { return m; }, set m(x) { m = x; }, get tour() { return tour; }, get view() { return view; }, get scene() { return scene; }, audio, setLang, startTour, startToday, fit, get resultText() { return resultText; } };
+if (/[?&]test\b/.test(location.search)) window.game = { get m() { return m; }, set m(x) { m = x; }, get tour() { return tour; }, get view() { return view; }, get scene() { return scene; }, two, audio, setLang, startTour, startToday, fit, get resultText() { return resultText; } };

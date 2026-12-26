@@ -5,6 +5,7 @@ const KEYS = ['title', 'play', 'how', 'again', 'share', 'back', 'copied', 'loadi
 // 後から増えた文言
 const KEYS2 = ['r1', 'r2', 'r3', 'r4', 'r5', 'next', 'champ', 'round', 'took', 'lost', 'brk', 'surge', 'brink', 'last', 'comeback', 'h6', 'h7', 'fooled', 'brace'];
 const KEYS3 = ['today', 'heave', 'h8'];
+const KEYS4 = ['duel', 'h9', 'ready'];
 
 const RAW = {
   ja: ['日本語', ['綱引き', 'はじめる', '遊び方', 'もう1回', 'シェア', '戻る', 'コピーしました', '準備中…', 'こちら', '町内会', '息', 'あと{m}m',
@@ -156,10 +157,33 @@ const MORE2 = {
   "ta": ["இன்றைய அணி", "இன்னொரு இழுப்பு!", "அழுத்தியபடி கீழே இழுத்தால் தாழ்ந்து பாய்ச்சலைத் தாங்கலாம். அவர்கள் மூச்சிழுக்கும்போது இழுத்த பின் மேலே தள்ளினால் இன்னொரு இழுப்பு."],
 };
 
+const MORE3 = {
+  "ja": ["ふたりで対戦", "スマホを間に置き、自分の側を押して引く。指を離すと息を吸う。相手が離した瞬間に、押すか上に払えば大きく引ける。一瞬だけ離せば、吸うふりになる。", "触れたら準備完了"],
+  "en": ["Two players", "Put the phone between you and hold your side to pull. Lifting your finger breathes in. The moment your friend lifts, press or flick up for a big pull. Lift for just an instant to fake a breath.", "Touch when ready"],
+  "es": ["Dos jugadores", "Poned el móvil entre los dos y mantén pulsado tu lado para tirar. Al levantar el dedo, respiras. Justo cuando tu rival lo levante, pulsa o desliza hacia arriba para un gran tirón. Levántalo solo un instante para fingir.", "Toca para empezar"],
+  "pt": ["Dois jogadores", "Coloquem o celular entre vocês e segure o seu lado para puxar. Ao soltar, você respira. Assim que o rival soltar, aperte ou deslize para cima para uma grande puxada. Solte só por um instante para fingir.", "Toque para começar"],
+  "de": ["Zu zweit", "Legt das Handy zwischen euch und haltet eure Seite zum Ziehen. Finger weg heißt einatmen. Genau wenn dein Gegenüber loslässt, drücke oder wische nach oben für einen starken Zug. Nur ganz kurz loslassen täuscht an.", "Berühren, wenn bereit"],
+  "fr": ["À deux", "Posez le téléphone entre vous et maintenez votre côté pour tirer. Lever le doigt fait inspirer. Dès que l’autre le lève, appuyez ou glissez vers le haut pour tirer fort. Levez-le un court instant pour feinter.", "Touchez pour être prêt"],
+  "it": ["In due", "Mettete il telefono tra voi e tieni premuto il tuo lato per tirare. Alzando il dito inspiri. Appena l’altro lo alza, premi o scorri in alto per un gran tiro. Alzalo solo un istante per fingere.", "Tocca quando sei pronto"],
+  "ko": ["둘이서 대결", "폰을 사이에 두고 자기 쪽을 누르면 당깁니다. 손을 떼면 숨을 들이마십니다. 상대가 뗀 순간 누르거나 위로 밀면 크게 당깁니다. 아주 잠깐만 떼면 숨 쉬는 척이 됩니다.", "준비되면 터치"],
+  "zh-Hant": ["雙人對戰", "把手機放在兩人中間，按住自己這側來拉。放開手指就會吸氣。對手放開的瞬間，按下或往上滑就能大幅拉動。只放開一瞬間，就是假裝吸氣。", "準備好就觸碰"],
+  "id": ["Berdua", "Taruh ponsel di antara kalian, tahan sisimu untuk menarik. Mengangkat jari berarti menarik napas. Tepat saat lawan mengangkat jari, tekan atau usap ke atas untuk tarikan besar. Angkat sekejap saja untuk mengecoh.", "Sentuh jika siap"],
+  "ru": ["Вдвоём", "Положите телефон между собой и держите свою сторону, чтобы тянуть. Отпустив палец, вы вдыхаете. Как только соперник отпустит, нажмите или смахните вверх для сильного рывка. Отпустите лишь на миг, чтобы обмануть.", "Коснитесь, если готовы"],
+  "vi": ["Hai người chơi", "Đặt điện thoại ở giữa, giữ phía của mình để kéo. Nhấc ngón tay là hít vào. Ngay khi đối thủ nhấc tay, nhấn hoặc vuốt lên để kéo mạnh. Chỉ nhấc trong chớp mắt để giả vờ.", "Chạm khi sẵn sàng"],
+  "tr": ["İki kişi", "Telefonu aranıza koyun, çekmek için kendi tarafını basılı tut. Parmağını kaldırınca nefes alırsın. Rakip kaldırdığı anda bas ya da yukarı kaydır: güçlü bir çekiş. Bir anlığına kaldırırsan aldatırsın.", "Hazırsan dokun"],
+  "th": ["เล่นสองคน", "วางมือถือไว้ตรงกลาง กดค้างฝั่งของตัวเองเพื่อดึง ยกนิ้วคือหายใจเข้า ทันทีที่อีกฝ่ายยกนิ้ว ให้กดหรือปัดขึ้นเพื่อดึงแรง ๆ ยกนิ้วแค่แวบเดียวเพื่อหลอก", "แตะเมื่อพร้อม"],
+  "ar": ["لاعبان", "ضعا الهاتف بينكما واضغط باستمرار على جهتك لتسحب. رفع الإصبع يعني الشهيق. لحظة يرفع خصمك إصبعه اضغط أو مرّر إلى الأعلى لسحبة قوية. ارفعه للحظة قصيرة فقط لتخدعه.", "المس عندما تستعد"],
+  "hi": ["दो खिलाड़ी", "फ़ोन को बीच में रखें और खींचने के लिए अपनी तरफ़ दबाए रखें। उँगली उठाने पर साँस आती है। सामने वाला उँगली उठाए, उसी पल दबाएँ या ऊपर स्वाइप करें: बड़ा खिंचाव। झाँसा देने के लिए बस पल भर उठाएँ।", "तैयार हों तो छुएँ"],
+  "bn": ["দুজনে খেলা", "ফোনটি মাঝখানে রাখুন, টানতে নিজের দিক চেপে ধরুন। আঙুল তুললে শ্বাস নেওয়া হয়। প্রতিপক্ষ আঙুল তোলার মুহূর্তে চাপুন বা ওপরে সোয়াইপ করুন: বড় টান। ধোঁকা দিতে শুধু এক পলক তুলুন।", "তৈরি হলে ছুঁয়ে দিন"],
+  "ur": ["دو کھلاڑی", "فون درمیان میں رکھیں اور کھینچنے کے لیے اپنی طرف دبائے رکھیں۔ انگلی اٹھانے پر سانس آتی ہے۔ جیسے ہی حریف انگلی اٹھائے، دبائیں یا اوپر سوائپ کریں: زوردار کھنچاؤ۔ دھوکا دینے کے لیے بس ایک لمحہ اٹھائیں۔", "تیار ہوں تو چھوئیں"],
+  "sw": ["Wachezaji wawili", "Wekeni simu katikati yenu, shikilia upande wako ili kuvuta. Kuinua kidole ni kuvuta pumzi. Mara mpinzani anapoinua kidole, bonyeza au telezesha juu kwa mvuto mkubwa. Inua kwa sekunde ndogo tu ili kumdanganya.", "Gusa ukiwa tayari"],
+  "ta": ["இருவர் ஆட்டம்", "போனை நடுவில் வைத்து, இழுக்க உங்கள் பக்கத்தை அழுத்திப் பிடிக்கவும். விரலை எடுத்தால் மூச்சிழுப்பு. எதிராளி விரலை எடுத்த நொடியில் அழுத்தினால் அல்லது மேலே தள்ளினால் பெரிய இழுப்பு. ஏமாற்ற ஒரு நொடி மட்டும் எடுக்கவும்.", "தயாரானால் தொடவும்"],
+};
+
 export const LANGS = Object.entries(RAW).map(([code, [name]]) => ({ code, name }));
-export const TEXT = Object.fromEntries(Object.entries(RAW).map(([code, [, v]]) => [code, Object.fromEntries([...v.map((s, i) => [KEYS[i], s]), ...MORE[code].map((s, i) => [KEYS2[i], s]), ...MORE2[code].map((s, i) => [KEYS3[i], s])])]));
+export const TEXT = Object.fromEntries(Object.entries(RAW).map(([code, [, v]]) => [code, Object.fromEntries([...v.map((s, i) => [KEYS[i], s]), ...MORE[code].map((s, i) => [KEYS2[i], s]), ...MORE2[code].map((s, i) => [KEYS3[i], s]), ...MORE3[code].map((s, i) => [KEYS4[i], s])])]));
 export const isRtl = code => code === 'ar' || code === 'ur';
-const ALL = [...KEYS, ...KEYS2, ...KEYS3];
+const ALL = [...KEYS, ...KEYS2, ...KEYS3, ...KEYS4];
 export { ALL as KEYS };
 
 export function pickLang(saved, wanted = []) {

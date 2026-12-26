@@ -74,13 +74,13 @@ export async function createScene(canvas, light, onProgress) {
   function kickDust(team, f, n, pow) { for (let k = 0; k < n; k++) { const p = team[Math.floor(Math.random() * TEAM)]; puff(p.root.x + rnd(0.3), 0.08, p.root.z + f * (0.35 + rnd(0.3)), rnd(0.5) * pow, 0.35 * pow * Math.random(), f * (0.3 + Math.random() * 0.9) * pow, 0.18 + Math.random() * 0.25, 0.30, 0.6 + Math.random() * 0.7); } }
 
   // ---- 見た目だけの状態 ----
-  const v = { slack: 0, slackV: 0, own: 0, hit: 0, fall: 0, over: 0, shake: 0, camZ: 0, near: 0, time: 0, surge: 0, brk: 0, down: 0, low: 0, heave: 0, ay: { own: 1.2, foe: 1.2 } };
+  const v = { slack: 0, slackV: 0, own: 0, hit: 0, fall: 0, over: 0, shake: 0, camZ: 0, near: 0, time: 0, surge: 0, brk: 0, down: 0, low: 0, heave: 0, sagF: 0, sagO: 0, ay: { own: 1.2, foe: 1.2 } };
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   function ropeY(r, ph = 0) {
     const g = Math.abs(r); let y = ROPE_Y;
     if (g < FRONT - 0.28) y -= v.slack * 0.46 * (1 - (g / (FRONT - 0.28)) ** 2);   // 両手の間で、綱が自重で垂れる
-    else if (r < 0 && g > FRONT) y -= v.slack * 0.13 * Math.abs(Math.sin((g - FRONT) / GAP * Math.PI));
-    if (r < 0) y += v.slack * 0.11 * smooth((g - 0.35) / 0.55);      // 相手が立ち上がると、握った綱も持ち上がる
+    else if (g > FRONT) y -= (r < 0 ? v.sagF : v.sagO) * 0.13 * Math.abs(Math.sin((g - FRONT) / GAP * Math.PI));
+    y += (r < 0 ? v.sagF : v.sagO) * 0.11 * smooth((g - 0.35) / 0.55);      // 相手が立ち上がると、握った綱も持ち上がる
     y += Math.sin(v.time * 95 + r * 4 + ph) * 0.006 * clamp(1 - v.slack * 1.4) * clamp(2.4 - g);
     y = lerp(y, r < 0 ? v.ay.foe : v.ay.own, smooth((g - TAIL + 0.35) / 0.55));
     y = lerp(y, RR, smooth((g - TAIL - 0.42) / 0.8));
@@ -185,6 +185,7 @@ export async function createScene(canvas, light, onProgress) {
     ease('over', m.over ? 1 : 0, 4); ease('shake', surge ? 0.35 : 0, 8); v.down = m.over ? smooth(v.over * 1.1) : 0; ease('near', !demo && live && (m.brink || m.last) ? 1 : 0, 2);
     const want = !going ? 0.10 : clamp(real) * (1 - clamp(yank * 2));                            // たるみ。引いたら張る
     for (let k = 0, h = dt / 4; k < 4; k++) { v.slackV += ((want - v.slack) * 700 - v.slackV * 34) * h; v.slack += v.slackV * h; }
+    v.sagF = v.slack; v.sagO = 0;
 
     const win = m.over && m.result === 'win' ? v.over : 0, lose = m.over && m.result === 'lose' ? v.over : 0, tired = clamp((m.cfg.tiredBelow - m.breath) / m.cfg.tiredBelow), on = 1 - v.over;
     Qo.lean = (0.48 + 0.40 * v.own + 0.32 * yank + 0.10 * v.surge + 0.30 * v.heave - 0.10 * v.low) * on; Qo.crouch = (0.92 - 0.12 * v.own + 0.62 * v.low - 0.45 * v.heave) * on; Qo.effort = v.own * on; Qo.fall = v.fall; Qo.tremble = live ? tired * 1.8 + v.own * 0.5 : 0; Qo.stumble = v.surge * (1 - v.own) * 0.8;
@@ -207,6 +208,18 @@ export async function createScene(canvas, light, onProgress) {
     if (surge && Math.random() < dt * 30) kickDust(foe, 1, 1, 1);
     if (m.held && live && Math.random() < dt * 9) kickDust(own, -1, 1, 0.7);
 
+    drawRest(m, dt, yank);
+    // ---- カメラ ----
+    ease('camZ', m.pos * 0.72, 5);
+    const sk = calm ? 0 : v.shake * 0.035, w = smooth(win * 1.05), n = calm ? 0 : v.near * 0.35, X = Math.sin(v.time * 47) * sk, Y = Math.cos(v.time * 41) * sk, c = wide ? cam.wide : cam.tall, up2 = demo ? c.title : 0;
+    camera.position.set(lerp(c.x - n * 0.5, 2.5, w) + X, lerp(c.y - n * 0.5, 1.75, w) + Y, lerp(c.z - n + v.camZ, m.pos - 1.9, w));
+    camera.lookAt(lerp(c.lx, 0.1, w), lerp(c.ly + up2, wide ? 0.8 : 0.35, w), lerp(c.lz + v.camZ, m.pos + 3.0, w));
+    const cz = lerp(-1.5 + v.camZ, m.pos + 4, w); camera.up.set(0, 1, 0); sun.target.position.set(0, 0, cz); sun.position.set(9, 13, 4.5 + cz);
+    if (tick++ % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, camera);
+  }
+
+  function drawRest(m, dt, yank) {
     // 綱の形
     for (let i = 0; i <= SEG; i++) { const r = (i / SEG * 2 - 1) * L; px[i] = Math.sin(v.time * 80 + r * 3) * 0.003 * (1 - v.slack) * (1 - v.down); py[i] = ropeY(r, 1); pz[i] = r + m.pos; }
     for (let i = 0; i <= SEG; i++) {
@@ -220,15 +233,49 @@ export async function createScene(canvas, light, onProgress) {
     for (let i = 0; i < PN; i++) { if (dust.life[i] <= 0) { dust.a[i * 2] = 0; continue; } const q = dust.life[i] -= dt, wht = dust.col[i], k = i * 3, drag = wht ? 1 : Math.exp(-dt * 2.6); for (let c = 0; c < 3; c++) { dust.v[k + c] *= drag; dust.p[k + c] += dust.v[k + c] * dt; } dust.a[i * 2] *= 1 + dt * (wht ? 0.6 : 1.5); dust.a[i * 2 + 1] *= Math.exp(-dt * (wht ? 2.2 : 2.6)); if (q <= 0) dust.a[i * 2] = 0; }
     dg.attributes.position.needsUpdate = dg.attributes.a.needsUpdate = dg.attributes.w.needsUpdate = true;
 
-    // ---- カメラ ----
-    ease('camZ', m.pos * 0.72, 5);
-    const sk = calm ? 0 : v.shake * 0.035, w = smooth(win * 1.05), n = calm ? 0 : v.near * 0.35, X = Math.sin(v.time * 47) * sk, Y = Math.cos(v.time * 41) * sk, c = wide ? cam.wide : cam.tall, up2 = demo ? c.title : 0;
-    camera.position.set(lerp(c.x - n * 0.5, 2.5, w) + X, lerp(c.y - n * 0.5, 1.75, w) + Y, lerp(c.z - n + v.camZ, m.pos - 1.9, w));
-    camera.lookAt(lerp(c.lx, 0.1, w), lerp(c.ly + up2, wide ? 0.8 : 0.35, w), lerp(c.lz + v.camZ, m.pos + 3.0, w));
-    const cz = lerp(-1.5 + v.camZ, m.pos + 4, w); sun.target.position.set(0, 0, cz); sun.position.set(9, 13, 4.5 + cz);
-    if (tick++ % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
-    renderer.render(scene, camera);
   }
+
+
+  // ---- ふたりで対戦：どちらの組も人が動かす。画面を2つに分け、それぞれの側から描く ----
+  const D = [0, 1].map(() => ({ own: 0, low: 0, heave: 0, fall: 0, hit: 0, up: 0, was: false, ex: 0 }));
+  function duelPose(q, s, d, m, dt, f, won, lost, rope) {
+    const e = (k, to, sp) => { s[k] += (to - s[k]) * (1 - Math.exp(-dt * sp)); }, live = !m.over && m.t >= 0, on = 1 - v.over;
+    e('own', q.held ? 1 : 0, 14); e('low', q.low ? 1 : 0, 12); e('heave', 0, 5); e('hit', 0, 4.2); e('fall', q.slip > 0.4 ? 1 : 0, q.slip > 0.4 ? 11 : 6);
+    // 離した瞬間に肩が上がって口が開き、ねらい目が過ぎると低く構えなおす
+    const inh = live && !q.held && !q.slip, up = inh ? (q.since < 0.13 ? Math.sin(q.since / 0.13 * Math.PI / 2) : 1 - 0.68 * smooth((q.since - 0.55) / 0.3)) : 0; s.up += (up - s.up) * (1 - Math.exp(-dt * (up > s.up ? 40 : 16)));
+    const u = clamp(s.up), tired = clamp((m.cfg.tiredBelow - q.breath) / m.cfg.tiredBelow);
+    d.lean = Math.max(-0.25, (live ? lerp(0.86 + 0.32 * s.heave - 0.10 * s.low, 0.10, u) : 0.40) * on - 0.62 * s.hit); d.crouch = Math.max(0, lerp(0.84, 0.22, u) + 0.62 * s.low - 0.45 * s.heave) * on; d.raise = live ? u - (q.held ? 0.3 : 0) : 0; d.effort = live ? s.own * on : 0.2 * on;
+    d.mouth = Math.max(u, tired * 0.6, s.fall * 0.6, won * 0.6); d.fall = s.fall; d.stumble = clamp(s.hit * 1.4); d.tremble = live ? tired * 1.8 + s.own * 0.5 : 0; d.cheer = won; d.droop = lost; d.grip = m.over && v.over > 0.15 ? 0 : 1;
+    const start = inh && !s.was; s.was = inh; s.ex += dt; const ex = live && q.held && s.ex > 0.16; if (ex) s.ex = 0;
+    d.breath = start || ex ? (x, y, z, i) => { if (i > 4) return;
+      if (start) for (let k = 0; k < 5; k++) { const dx = rnd(0.5), dy = rnd(0.3), dz = f * (0.28 + Math.random() * 0.2); puff(x + dx, y + dy, z + dz, -dx * 3.6, -dy * 3.6 + 0.05, -dz * 3.6, 0.10, 0.5, 0.27, 1); }
+      else if (Math.random() < 0.5) puff(x, y, z + 0.04 * f, rnd(0.1), 0.05, 0.4 * f, 0.07, 0.16, 0.4, 1); } : null;
+    return clamp(s.up) * (1 - clamp(s.hit * 2));
+  }
+  function frameDuel(m, dt) {
+    dt = Math.min(dt, 0.1); dtNow = dt; v.time += dt;
+    const ease = (k, to, sp) => { v[k] += (to - v[k]) * (1 - Math.exp(-dt * sp)); }, result = m.over && m.result;
+    ease('over', m.over ? 1 : 0, 4); ease('shake', 0, 8); v.down = m.over ? smooth(v.over * 1.1) : 0; v.surge = 0;
+    const w = [result === 'win' ? v.over : 0, result === 'lose' ? v.over : 0];
+    const so = duelPose(m.p[0], D[0], Qo, m, dt, -1, w[0], w[1]), sf = duelPose(m.p[1], D[1], Qf, m, dt, 1, w[1], w[0]), sag = m.t < 0 ? 0.10 : Math.max(so, sf);
+    for (let k = 0, h = dt / 4; k < 4; k++) { v.slackV += ((sag - v.slack) * 700 - v.slackV * 34) * h; v.slack += v.slackV * h; }
+    v.sagO = so; v.sagF = sf;
+    for (let i = 1; i <= 4; i++) { mats['own' + i].userData.strain(D[0].own * (1 - v.over)); mats['foe' + i].userData.strain(D[1].own * (1 - v.over)); }
+    for (const p of foe) person(p, 1, m.pos, Qf);
+    for (const p of own) person(p, -1, m.pos, Qo);
+    if (!m.over) { if (m.p[0].held && Math.random() < dt * 9) kickDust(own, -1, 1, 0.7); if (m.p[1].held && Math.random() < dt * 9) kickDust(foe, 1, 1, 0.7); }
+    drawRest(m, dt, D[1].hit - D[0].hit);
+    ease('camZ', m.pos * 0.72, 5);
+    sun.target.position.set(0, 0, v.camZ); sun.position.set(9, 13, v.camZ);            // 光は真横から。どちらの側も同じ明るさ
+    if (tick++ % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
+    const W = innerWidth, H = innerHeight, tall = H >= W, vw = tall ? W : W / 2, vh = tall ? H / 2 : H, c = vw / vh > 0.9 ? cam.wide : cam.tall, sk = calm ? 0 : v.shake * 0.035, X = Math.sin(v.time * 47) * sk, Y = Math.cos(v.time * 41) * sk;
+    camera.aspect = vw / vh; camera.fov = c.fov; camera.updateProjectionMatrix(); renderer.setScissorTest(true); dm.uniforms.h.value = vh * ratio * 1.2;
+    for (let i = 0; i < 2; i++) {
+      const s = i ? -1 : 1; camera.up.set(0, i && tall ? -1 : 1, 0); camera.position.set(s * (c.x + X), c.y + Y, s * c.z + v.camZ); camera.lookAt(s * c.lx, c.ly, s * c.lz + v.camZ);
+      const x = !tall && i ? vw : 0, y = tall && !i ? 0 : tall ? vh : 0; renderer.setViewport(x, y, vw, vh); renderer.setScissor(x, y, vw, vh); renderer.render(scene, camera);
+    }
+  }
+  function endDuel() { renderer.setScissorTest(false); camera.up.set(0, 1, 0); resize(); }
 
   const cam = { tall: { x: 1.35, y: 2.7, z: 4.55, lx: -0.27, ly: 0.64, lz: -0.9, title: 0.28, fov: 45 }, wide: { x: 2.3, y: 2.0, z: 3.7, lx: -0.1, ly: 0.8, lz: -0.9, title: 0.15, fov: 38 } }; let wide = false;
   function resize() {
@@ -247,13 +294,20 @@ export async function createScene(canvas, light, onProgress) {
   }
 
   return {
-    people: () => ({ own, foe }), frame, resize, pace, renderer, cam, setTeam, v,
+    people: () => ({ own, foe }), frame, frameDuel, endDuel, resize, pace, renderer, cam, setTeam, v,
+    kickDuel(e) {
+      const side = e.p ? foe : own, other = e.p ? own : foe, f = e.p ? 1 : -1;
+      if (e.gain) { const won = e.gain > 0; jolt(won ? other : side, 1); jolt(won ? side : other, 0.4); }
+      if (e.gain > 0) { D[1 - e.p].hit = { perfect: 1, start: 0.6 }[e.type] ?? 0.55; v.shake = D[1 - e.p].hit * 1.2; D[e.p].heave = e.type === 'start' ? 0.4 : 0.8; kickDust(side, f, 12, 1.5); kickDust(other, -f, 8, 1.3); }
+      if (e.type === 'firm' || e.type === 'fooled') D[e.p].heave = 0.7;
+      if (e.type === 'slip') { v.shake = 0.9; kickDust(side, f, 22, 1.6); }
+    },
     kick(e) {
       if (e.gain) { jolt(e.gain > 0 ? foe : own, 1); jolt(e.gain > 0 ? own : foe, 0.4); }
       if (e.type === 'heave') v.heave = 1;
       if (e.gain > 0) { v.hit = { perfect: 1, start: 0.7, break: 1.25 }[e.type] ?? 0.55; v.shake = v.hit * 1.2; kickDust(own, -1, e.type === 'break' ? 26 : 12, 1.5); kickDust(foe, 1, e.type === 'break' ? 26 : 8, 1.3); }
       if (e.type === 'slip') { v.shake = 0.9; kickDust(own, -1, 22, 1.6); } if (e.type === 'surge') { v.shake = 0.8; kickDust(foe, 1, 18, 1.6); }
     },
-    reset() { for (const k of ['hit', 'fall', 'over', 'shake', 'slack', 'slackV', 'own', 'camZ', 'near', 'surge', 'brk', 'down', 'low', 'heave']) v[k] = 0; for (const p of [...own, ...foe]) p.b = null; },
+    reset() { for (const d of D) for (const k in d) d[k] = 0; v.sagF = v.sagO = 0; for (const k of ['hit', 'fall', 'over', 'shake', 'slack', 'slackV', 'own', 'camZ', 'near', 'surge', 'brk', 'down', 'low', 'heave']) v[k] = 0; for (const p of [...own, ...foe]) p.b = null; },
   };
 }

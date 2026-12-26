@@ -68,6 +68,22 @@ export const CFG = {
   lastTime: 9,
   lastGain: 1.6,
 
+  // --- ふたりで対戦。相手の息は、相手が指を離した時に始まる ---
+  duel: {
+    perfectWindow: 0.36, // 人の反応に合わせて、1人用より長くとる
+    goodWindow: 0.62,
+    perfectGain: 0.7,
+    goodGain: 0.4,
+    dragged: 0.30,       // 相手だけが引いている時、毎秒
+    pressCost: 0.08,
+    fakeCost: 0.02,      // 吸うふりは、さらに息を使う
+    missCost: 0.12,      // ふりにつられて払った時
+    lowDrain: 0.55,      // 腰を落としている間の息の減り
+    lowDrag: 0.07,       // その代わり、立って引く相手に少しずつ引かれる
+    overtime: 12,        // 印がほぼ真ん中のまま時間切れになった時の延長
+    evenWithin: 0.1,
+  },
+
   moveTau: 0.12,         // 一気に動く時の速さ。小さいほど鋭い
 };
 

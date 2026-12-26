@@ -54,6 +54,9 @@ def target(name):
         if len(s) == 4 and s[0].isdigit(): d[int(s[0])] = [float(x) for x in s[1:]]
     return d
 
+# 力んだ顔：眉を寄せ、目を細め、口を横に引く（MakeHuman の表情データの足し合わせ）
+STRAIN = sum(k * target('../expression/units/asian/' + n) for n, k in [('eyebrows-left-down', .9), ('eyebrows-right-down', .9), ('eye-left-slit', .8), ('eye-right-slit', .8), ('nose-left-elevation', .7), ('nose-right-elevation', .7), ('mouth-retraction', .7), ('mouth-depression-retraction', .5), ('nose-compression', .4)])
+
 def laplace(P, faces, n, keep=0.0):
     e = np.vstack([faces[:, [i, (i + 1) % 4]] for i in range(4)]); e = e[e[:, 0] != e[:, 1]]
     A = sp.coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(P), len(P))).tocsr(); A = ((A + A.T) > 0).astype(float)
@@ -94,7 +97,7 @@ def drape(pc, bodyP, bodyF, pin, loose, cuts, frames=26):
     return Piece(P, fs, uv, W / np.maximum(W.sum(1, keepdims=True), 1e-6), pc.kind, A.reshape(-1, 3))
 
 class Piece:   # 頂点・面・面ごとのUV・骨の重み・塗り分け番号・塗り分け用の値(3つ)
-    def __init__(s, P, faces, uv, W, kind, A): s.P, s.F, s.uv, s.W, s.kind, s.A = P, faces, uv, W, kind, A; s.B = None
+    def __init__(s, P, faces, uv, W, kind, A): s.P, s.F, s.uv, s.W, s.kind, s.A = P, faces, uv, W, kind, A; s.B = s.R = s.S = None
 def sub(P, mask_f, uvf, kind, A=None):
     f = F[mask_f]; ids, inv = np.unique(f, return_inverse=True)
     return ids, Piece(P[ids], inv.reshape(f.shape), uvf(VT[FT[mask_f]]), W0[ids], kind, np.zeros((len(ids), 3)) if A is None else A[ids])
@@ -121,7 +124,7 @@ def build(name, o):
             kids = [b for b in WT if b.startswith(f'finger{fi}-') and b.endswith(s)]
             for ph in range(1, 4):
                 h = J(f'finger{fi}-{ph}.{s}____head'); d = nrm(J(f'finger{fi}-{ph}.{s}____tail') - h); ax = nrm(np.cross(d, pal))
-                a = np.radians((62, 78, 50)[ph - 1] if fi > 1 else (18, 25, 40)[ph - 1]); c, si = np.cos(a), np.sin(a)
+                a = np.radians((46, 66, 48)[ph - 1] if fi > 1 else (30, 38, 45)[ph - 1]); c, si = np.cos(a), np.sin(a)
                 wv = np.zeros(len(P))
                 for b in kids:
                     if int(b[8]) >= ph: q = np.array(WT[b]); wv[q[:, 0].astype(int)] += q[:, 1]
@@ -157,8 +160,15 @@ def build(name, o):
     # 肌：服の下に完全に隠れる面は捨てる
     deep = (~head & np.where(arm, armT < (.78 if happi else .52), (y > hipY) & ((P - neckP) @ nrm(np.array([0, 1., .5])) < -.008))) | (~arm & ~head & (y < hipY + .05) & (y > (ankY + .06 if happi else kneeY + .13))) | (foot & (y < ankY + (.05 if happi else .0)))
     eyeA = np.zeros_like(P); eyeA[:, 0] = (np.abs(P[:, 0]) - abs(eyeL[0])) / ed; eyeA[:, 1] = (P[:, 1] - ec[1]) / ed; eyeA[:, 2] = (P[:, 2] - ec[2]) / ed
-    uc = VT[FT].mean(1); cave = body & (uc[:, 0] > .74) & (uc[:, 0] < .95) & (uc[:, 1] < .15)
-    msk = body & ~deep[F].all(1); ids, pc = sub(P, msk, L, 0, eyeA); pc.kind = np.where(cave[msk], 11, 0); pieces.append(pc)
+    uc = VT[FT].mean(1); cave = body & (uc[:, 0] > .74) & (uc[:, 0] < .95) & (uc[:, 1] < .15) & head[F].all(1)
+    msk = body & ~deep[F].all(1); ids, pc = sub(P, msk, L, 0, eyeA); pc.kind = np.where(cave[msk], 11, 0); pc.S = (STRAIN * k)[ids]; pieces.append(pc)
+    # 赤みの出る所：鼻、耳、ひじ、ひざ、指の節
+    red_ = np.zeros(len(P)); gs = lambda c, r, w: w * np.exp(-((P - c) ** 2).sum(1) / r ** 2); hv_ = P[np.unique(F[body])]; hv_ = hv_[(hv_[:, 1] > ec[1] - .06) & (hv_[:, 1] < ec[1]) & (np.abs(hv_[:, 0]) < .02)]; nose = hv_[hv_[:, 2].argmax()]
+    red_ += gs(nose, .020, .85) + np.where(head & (np.abs(P[:, 0]) > .074), .7, 0)
+    for q in 'LR':
+        red_ += gs(j['farm' + q], .055, .5) + gs(j['shin' + q], .075, .55)
+        for fi in range(2, 6): red_ += gs(J(f'finger{fi}-1.{q}____head') , .014, .5) + gs(J(f'finger{fi}-3.{q}____tail'), .014, .6)
+    pc.R = np.clip(red_, 0, 1)[ids]
     for e, c in (('helper-l-eye', eyeL), ('helper-r-eye', eyeR)):
         A = (P - c) / (np.abs(P[np.unique(F[G == e])] - c).max()); ids, pc = sub(P, G == e, L, 1, A); pc.uv = (pc.A[pc.F][..., :2] * .48 + .5) * .026 + [.4705, .003]; pc.W[:] = 0; pc.W[:, bones['head']] = 1; pieces.append(pc)
     ids, pc = sub(P, G == 'helper-upper-teeth', L, 2); pc.uv = pc.uv * 0 + [.483, .043]; pc.W[:] = 0; pc.W[:, bones['head']] = 1; pieces.append(pc)
@@ -225,6 +235,20 @@ def build(name, o):
         g_ = abs(np.degrees((az + np.pi) % (2 * np.pi) - np.pi)); k_ = sst(54, 76, g_); return 32 * (1 - k_) + k_ * (-14 + 12 * np.exp(-((g_ - 100) / 11) ** 2) - 36 * sst(108, 165, g_))
     H = shell(line, lambda az: 89, 11, 32, lambda r, az: .0005 + .013 * min(1, r * 2.6) + .0025 * np.sin(az * 7 + r * 9) * min(1, r * 2), 1)
     pieces.append(grid(H, .505, .75, .66, .995, 'head', 6, True, np.stack([np.tile(np.cos(np.arange(32) * np.pi / 16), (11, 1)), np.tile(np.sin(np.arange(32) * np.pi / 16), (11, 1)), np.tile(np.linspace(0, 1, 11)[:, None], (1, 32))], 2)))
+    # 毛束：額、もみあげ、えりあしに、先の細い束を重ねて、帽子のような輪郭をくずす
+    rg = np.random.default_rng(len(name) * 7 + ord(name[0]) + ord(name[-1])); cap_ = not happi; tf = []
+    for a in np.linspace(-58, 58, 17): tf.append((a + rg.uniform(-3, 3), 17 if happi else 15, rg.uniform(9, 17) if o['age'] != 'old' else rg.uniform(3, 7), rg.uniform(4.5, 6.5), rg.uniform(-7, 7)))
+    for sg in (-1, 1):
+        for a in np.linspace(64, 82, 5): tf.append((sg * a, 10, rg.uniform(20, 32) if o['sex'] == 'female' else rg.uniform(17, 24), 5, sg * rg.uniform(-4, 1)))
+        for a in np.linspace(112, 176, 8): tf.append((sg * (a + rg.uniform(-3, 3)), -28, rg.uniform(14, 22), 6.5, rg.uniform(-6, 6)))
+    for a0, e0, ln, wd, le in tf:
+        g3 = np.zeros((5, 3, 3)); at3 = np.zeros((5, 3, 3))
+        for r in range(5):
+            t = r / 4; el = np.radians(e0 - ln * t)
+            for c in range(3):
+                az = np.radians(a0 + le * t * t + (1 - c) * wd * (1 - t * .93) ** .8); d = np.array([np.sin(az) * np.cos(el), np.sin(el), np.cos(az) * np.cos(el)]); h = tree.ray_cast(Vector(hc + d * .3), Vector(-d), .3)
+                g3[r, c] = hc + d * ((.3 - h[3] if h[0] else .09) + .0035 + (.0045 if c == 1 else 0) + .0045 * np.sin(t * 2.6)); at3[r, c] = [np.cos(a0 * .3 + c * .22), np.sin(a0 * .3 + c * .22), t * .5]
+        pieces.append(grid(g3, .51, .80, .655, .985, 'head', 6, False, at3))
     if o['tail']:
         n, q = 9, 8; tl = np.zeros((n, q, 3)); back = hc + [0, .035, -.105]
         for a in range(n):
@@ -260,6 +284,7 @@ def mesh(pieces, nm):
     for f, u, q in zip(fs, uv, faces): U += [u[list(f).index(v)] for v in q]
     L.data.foreach_set('uv', np.array(U).ravel()); at = me.attributes.new('A', 'FLOAT_VECTOR', 'POINT'); at.data.foreach_set('vector', A.astype('f').ravel())
     bb = me.attributes.new('B', 'FLOAT', 'POINT'); bb.data.foreach_set('value', np.concatenate([p.B if p.B is not None else np.zeros(len(p.P)) for p in pieces]).astype('f'))
+    rr = me.attributes.new('R', 'FLOAT', 'POINT'); rr.data.foreach_set('value', np.concatenate([p.R if p.R is not None else np.zeros(len(p.P)) for p in pieces]).astype('f'))
     me.polygons.foreach_set('material_index', K.astype('i')); me.polygons.foreach_set('use_smooth', np.ones(len(faces), bool))
     ob = bpy.data.objects.new(nm, me); bpy.context.scene.collection.objects.link(ob)
     for b, w in zip(BONES, W.T):
@@ -302,8 +327,8 @@ def mats(o):
         out.append(m)
     sk, hr, old = tuple(x * y for x, y in zip(o['skin'], (.86, .80, .74))), o['hair'], o['age'] == 'old'; D = lambda c, k: tuple(x * k for x in c)
     mul = lambda e, *x: x[0] if len(x) == 1 else e['ma']('MULTIPLY', x[0], mul(e, *x[1:]))
-    def nt_(e):
-        nt = e['X'].node.id_data; a = nt.nodes.new('ShaderNodeAttribute'); a.attribute_name = 'B'; return a.outputs['Fac']
+    def nt_(e, nm='B'):
+        nt = e['X'].node.id_data; a = nt.nodes.new('ShaderNodeAttribute'); a.attribute_name = nm; return a.outputs['Fac']
     def strand(e):
         nt = e['X'].node.id_data; c = nt.nodes.new('ShaderNodeCombineXYZ'); n = nt.nodes.new('ShaderNodeTexNoise'); n.inputs['Scale'].default_value = 1; n.inputs['Detail'].default_value = 4
         for i, (q, k) in enumerate(((e['X'], 26), (e['Y'], 26), (e['Z'], 2.2))): nt.links.new(e['ma']('MULTIPLY', q, k), c.inputs[i])
@@ -311,6 +336,10 @@ def mats(o):
     def skin(e):
         ma, ss, mix, X, Y, Z = e['ma'], e['ss'], e['mix'], e['X'], e['Y'], e['Z']
         c = mix(ss(.35, .7, e['noise'](28, 4)), D(sk, .93), (sk[0] * 1.03, sk[1] * .97, sk[2] * .95))
+        # 大きなむら、毛穴、そばかす、日焼け
+        c = mix(mul(e, ss(.52, .72, e['noise'](9, 3)), .45), c, (sk[0] * .97, sk[1] * .84, sk[2] * .78)); c = mix(mul(e, ss(.5, .68, e['noise'](1100, 1)), .20), c, D(sk, .72))
+        c = mix(mul(e, ss(.70, .76, e['noise'](190, 1)), .30), c, (sk[0] * .60, sk[1] * .42, sk[2] * .34)); c = mix(mul(e, ss(.80, .83, e['noise'](75, 0)), .6), c, (sk[0] * .50, sk[1] * .36, sk[2] * .30))
+        c = mix(mul(e, nt_(e, 'R'), .55), c, (sk[0] * 1.02, sk[1] * .66, sk[2] * .58))
         front = ss(-.3, 0, Z); ax = X    # X: 目の中心からの左右の距離（目の間隔が単位）
         cheek = mul(e, ss(.55, .1, ma('ABSOLUTE', ma('SUBTRACT', ax, .05))), ss(.38, .05, ma('ABSOLUTE', ma('ADD', Y, .55))), front, .38)
         c = mix(cheek, c, (sk[0] * 1.0, sk[1] * .72, sk[2] * .66))
@@ -322,9 +351,9 @@ def mats(o):
         c = mix(brow, c, hr if not old else (.25, .23, .22))
         lid = mul(e, ss(.36, .26, ma('ABSOLUTE', ax)), ss(.13, .06, ma('ABSOLUTE', ma('SUBTRACT', Y, .09))), front, .55)
         c = mix(lid, c, D(sk, .38))
-        if o['sex'] == 'male': c = mix(mul(e, ss(.75, .55, mid), ss(-.75, -.95, Y), ss(-1.9, -1.6, Y), front, .16), c, (.28, .25, .24))
+        if o['sex'] == 'male': c = mix(mul(e, ss(.75, .55, mid), ss(-.75, -.95, Y), ss(-1.9, -1.6, Y), front, ma('ADD', .16, ma('MULTIPLY', .40, ss(.50, .62, e['noise'](900, 1))))), c, (.28, .25, .24))
         hl = nt_(e); return e['mix'](mul(e, ss(-.9, .5, hl), ss(.36, .62, e['noise'](420, 2, (1, 1, .25)))), c, D(hr, 1.1))
-    M(skin, (lambda e: e['noise'](160 if not old else 90, 4), .25 if not old else .5, .002))
+    M(skin, (lambda e: e['ma']('ADD', e['noise'](160 if not old else 90, 4), e['ma']('MULTIPLY', .5, e['noise'](900, 1))), .4 if not old else .6, .002))
     def eye(e):
         r = e['ma']('SQRT', e['ma']('ADD', e['ma']('POWER', e['X'], 2.), e['ma']('POWER', e['Y'], 2.)))
         c = e['mix'](e['ss'](.50, .46, r), (.62, .57, .53), (.050, .026, .014)); return e['mix'](e['ss'](.24, .2, r), c, (.004, .004, .004))
@@ -370,7 +399,7 @@ def export(name, o, pieces, j):
     vg = lo.vertex_groups.new(name='red'); hand = np.concatenate([p.W[:, [BONES.index('handL'), BONES.index('handR')]].sum(1) for p in pieces])
     for i, c in enumerate(co): vg.add([i], float(np.where(c[2] > neck + .05 and c[1] < .03, .3, np.where(hand[i] > .5, .45, 1.))), 'REPLACE')
     bpy.context.view_layer.objects.active = lo; lo.select_set(True)
-    tri = sum(len(p.vertices) - 2 for p in me.polygons); want = 8200
+    tri = sum(len(p.vertices) - 2 for p in me.polygons); want = 9400
     d = lo.modifiers.new('d', 'DECIMATE'); d.ratio = want / tri; d.vertex_group = 'red'; d.vertex_group_factor = 2.; d.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='d')
     kinds = {m_.name: [pl.material_index for pl in m_.polygons] for m_ in (hi.data, me)}
     img = lambda n, s, c: bpy.data.images.new(n, s, s, float_buffer=not c); me.materials.clear(); m = bpy.data.materials.new('t'); m.use_nodes = True; me.materials.append(m)
@@ -400,6 +429,8 @@ def export(name, o, pieces, j):
     for v in me.vertices:
         for g_ in v.groups:
             if names[g_.group] in BONES: Wt[v.index, BONES.index(names[g_.group])] = g_.weight
+    from scipy.spatial import cKDTree
+    sk0 = pieces[0]; dd, ii = cKDTree(sk0.P).query(P, 4); wd = 1 / (dd + 1e-4); St = (sk0.S[ii] * wd[..., None]).sum(1) / wd.sum(1, keepdims=True); St[(dd[:, 0] > .004) | (P[:, 1] < neck)] = 0   # 力み顔の動き
     key, idx, vi, vu = {}, [], [], []
     for t in me.loop_triangles:
         for lp in t.loops:
@@ -407,7 +438,7 @@ def export(name, o, pieces, j):
             if kk not in key: key[kk] = len(vi); vi.append(v); vu.append(uv[lp])
             idx.append(key[kk])
     vi = np.array(vi); od = np.argsort(-Wt[vi], 1)[:, :4]; w = np.take_along_axis(Wt[vi], od, 1); w = w / np.maximum(w.sum(1, keepdims=True), 1e-6); wq = np.round(w * 255); wq[:, 0] += 255 - wq.sum(1)
-    n = len(vi); blob = b''.join([np.round(P[vi] / 2 * 32767).astype('<i2').tobytes(), np.round(np.clip(np.array(vu), 0, 1) * 65535).astype('<u2').tobytes(), np.round(Nn[vi] * 127).astype('i1').tobytes(), od.astype('u1').tobytes(), wq.astype('u1').tobytes(), b'\0' * ((n * 3) % 2), np.array(idx, '<u2').tobytes()])
+    n = len(vi); blob = b''.join([np.round(P[vi] / 2 * 32767).astype('<i2').tobytes(), np.round(np.clip(np.array(vu), 0, 1) * 65535).astype('<u2').tobytes(), np.round(Nn[vi] * 127).astype('i1').tobytes(), od.astype('u1').tobytes(), wq.astype('u1').tobytes(), np.round(np.clip(St[vi] / .02, -1, 1) * 127).astype('i1').tobytes(), np.array(idx, '<u2').tobytes()])
     open(f'{OUT}/{name}.bin', 'wb').write(blob)
     J_ = json.load(open(f'{OUT}/people.json')) if os.path.exists(f'{OUT}/people.json') else {}
     J_[name] = dict(n=n, i=len(idx), h=o['h'], joints={k: [round(float(x), 4) for x in v] for k, v in j.items()}); json.dump(J_, open(f'{OUT}/people.json', 'w'), separators=(',', ':'))

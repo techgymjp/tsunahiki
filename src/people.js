@@ -12,18 +12,19 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 // 向き d と、おおよその横向き p から、直交する3本の軸を作る
 const axes = (d, p) => { const y = unit(d), k = dot(p, y), z = unit([p[0] - y[0] * k, p[1] - y[1] * k, p[2] - y[2] * k]), x = cross(y, z); return [x, y, z]; };
 
+const VER = '?v=3';   // assets/ の人物を作り直したら上げる（古い保存データと混ざらないように）
 export async function loadPeople(base, names, onProgress) {
-  const info = await (await fetch(base + 'people.json')).json(); let done = 0;
+  const info = await (await fetch(base + 'people.json' + VER)).json(); let done = 0;
   const step = () => onProgress?.(++done / (names.length * 3));
   const pic = async url => {
     const t = await new THREE.TextureLoader().loadAsync(url); t.anisotropy = 4; step(); return t;
   };
   const list = await Promise.all(names.map(async n => {
-    const [buf, map, nor] = await Promise.all([fetch(`${base}${n}.bin`).then(r => r.arrayBuffer()).then(b => (step(), b)), pic(`${base}${n}.jpg`), pic(`${base}${n}_n.jpg`)]);
+    const [buf, map, nor] = await Promise.all([fetch(`${base}${n}.bin${VER}`).then(r => r.arrayBuffer()).then(b => (step(), b)), pic(`${base}${n}.jpg${VER}`), pic(`${base}${n}_n.jpg${VER}`)]);
     map.colorSpace = THREE.SRGBColorSpace;
     const q = info[n], N = q.n, g = new THREE.BufferGeometry(); let o = 0;
     const at = (name, T, size, norm) => { const a = new T(buf, o, N * size); o += a.byteLength; g.setAttribute(name, new THREE.BufferAttribute(a, size, norm)); };
-    at('position', Int16Array, 3, true); at('uv', Uint16Array, 2, true); at('normal', Int8Array, 3, true); at('skinIndex', Uint8Array, 4, false); at('skinWeight', Uint8Array, 4, true);
+    at('position', Int16Array, 3, true); at('uv', Uint16Array, 2, true); at('normal', Int8Array, 3, true); at('skinIndex', Uint8Array, 4, false); at('skinWeight', Uint8Array, 4, true); at('strain', Int8Array, 3, true);
     o += o % 2; g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf, o, q.i), 1));
     return [n, { geo: g, map, nor, rest: restPose(q.joints), h: q.h }];
   }));
@@ -47,11 +48,12 @@ function restPose(J) {
 export function makeMaterial(model, colors, light) {
   const M = light ? THREE.MeshLambertMaterial : THREE.MeshStandardMaterial;
   const m = new M({ map: model.map, normalMap: model.nor, normalScale: new THREE.Vector2(1.3, 1.3) }); if (!light) m.roughness = 0.78;
-  const U = { cA: { value: new THREE.Color() }, cB: { value: new THREE.Color() }, cC: { value: new THREE.Color() }, skin: { value: new THREE.Color(1, 1, 1) } };
+  const U = { strain: { value: 0 }, cA: { value: new THREE.Color() }, cB: { value: new THREE.Color() }, cC: { value: new THREE.Color() }, skin: { value: new THREE.Color(1, 1, 1) } };
   m.userData.paint = c => { U.cA.value.set(c[0]); U.cB.value.set(c[1]); U.cC.value.set(c[2]); };
-  m.userData.paint(colors);
+  m.userData.paint(colors); m.userData.strain = v => { U.strain.value = v; };   // 0-1 力んだ顔
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U);
+    Object.assign(s.uniforms, { cA: U.cA, cB: U.cB, cC: U.cC, uStrain: U.strain });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 strain; uniform float uStrain;').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += strain * 0.01 * uStrain;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 cA, cB, cC;')
       .replace('#include <map_fragment>', `#include <map_fragment>
         if (vMapUv.x > 0.5) { bool up = vMapUv.y > 0.746;
@@ -116,7 +118,8 @@ export class Body {
       const i = s === 'L' ? 0 : 1, e = i ? -1 : 1, cl = add(ch, R2(sub(J['clav' + s], J.chest)));
       let sh = add(ch, R2(sub(J['uarm' + s], J.chest))); const rz = P.raise; sh = add(sh, R2([e * -0.25 * Math.max(0, rz), rz, (P.reach || 0)])); const cd = sub(sh, cl); this.bone('clav' + s, cl, cd, R2(U));
       let wr = P.hands[i], hd_, palm;
-      if (P.grip) { const fwd = unit(sub(wr, sh)); hd_ = unit([-e * 0.55 + fwd[0] * 0.3, fwd[1] * 0.55 - 0.1, fwd[2] * 0.65]); palm = unit([-e * 0.35, 0.9, -0.15]); const k = dot(palm, hd_); palm = unit([palm[0] - hd_[0] * k, palm[1] - hd_[1] * k, palm[2] - hd_[2] * k]); wr = [0, 1, 2].map(q => wr[q] - hd_[q] * 0.088 - palm[q] * 0.034); }
+      if (P.grip) { hd_ = unit([-e * 0.84, 0.10, 0.40]); palm = unit([-e * 0.10, 1, 0]);   // 下から綱を受け、指を巻く
+        const k = dot(palm, hd_); palm = unit([palm[0] - hd_[0] * k, palm[1] - hd_[1] * k, palm[2] - hd_[2] * k]); wr = [0, 1, 2].map(q => wr[q] - hd_[q] * 0.092 - palm[q] * 0.043); }
       const [el, en, ep] = this.limb(sh, wr, L['ua' + s], L['fa' + s], P.elbow || [e * 0.75, -0.75, -0.25]);
       // 上腕は、ねじらずに向きだけ変える（袖がよじれないように）
       const q0 = unit(R2(sub(J['farm' + s], J['uarm' + s]))), q1 = unit(sub(el, sh)), b0 = R2([0, 0, -1]), xk = cross(q0, q1), cc = 1 + dot(q0, q1);

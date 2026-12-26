@@ -42,40 +42,38 @@ const MAKE = {
   lose: [1, c => { [392, 330, 262].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(), t = i * 0.2; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3, t + 0.02); g.gain.linearRampToValueAtTime(0, t + 0.45); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.5); }); }],
 };
 
-// ---- 曲 ----  祭りばやし風のオリジナル。8小節を、太鼓（base）・笛（tune）・追い太鼓（drive）の3枚に分けて重ねる
-const BEAT = 60 / 136, BAR = BEAT * 4, SONG = BAR * 8, S16 = BEAT / 4;
+// ---- 曲 ----  運動会の徒競走ふうのギャロップ（オリジナル）。16小節を、伴奏（base）・旋律（tune）・追いこみ（drive）の3枚に分けて重ねる
+const SR = 22050, BEAT = 60 / 156, BAR = BEAT * 4, BARS = 16, SONG = BAR * BARS, S16 = BEAT / 4;
+const midi = n => 440 * 2 ** ((n - 69) / 12);
+const PITCH = { C: 60, D: 62, E: 64, F: 65, G: 67, A: 69, B: 71, c: 72, d: 74, e: 76, f: 77, q: 78, g: 79, a: 81, b: 83, k: 84, l: 86, m: 88 };
+// [音, 長さ(8分音符)]。. は休み
+const TUNE = 'g1 g1 g1 e1 c2 e2|g1 a1 g1 e1 g2 .2|f1 f1 f1 d1 B2 d2|f1 g1 f1 d1 f2 .2|e1 e1 e1 c1 G2 c2|e1 f1 g1 a1 b1 k1 b1 a1|g1 q1 g1 a1 g1 f1 e1 d1|c2 g1 g1 c2 .2|a2 a1 b1 k2 a2|g2 g1 a1 g2 e2|f2 f1 g1 f2 d2|e2 g2 k2 .2|a1 b1 k1 b1 a1 g1 f1 a1|g1 a1 g1 e1 c1 e1 g1 k1|b1 a1 g1 f1 e1 d1 c1 B1|c1 g1 e1 g1 c2 .2';
+const CHORD = { C: [48, 43, [64, 67, 72]], G: [43, 50, [62, 65, 71]], F: [41, 48, [60, 65, 69]] }, HARMONY = 'CCGGCCGCFCGCFCGC';
 const hit = (c, out, t, f0, f1, len, vol, type = 'sine') => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + len * 0.6); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len); };
-const snap = (c, out, n, t, f, q, len, vol) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = n; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(filter(c, 'bandpass', f, q)).connect(g).connect(out); s.start(t, (t * 7.3) % 0.7); s.stop(t + len); };
-const grid = (pat, fn) => { for (let b = 0; b < 8; b++) { const p = pat[b % pat.length]; for (let i = 0; i < 16; i++) if (p[i] !== '.') fn((b * 16 + i) * S16 + (i % 2 ? S16 * 0.16 : 0), p[i], b); } };   // 裏を少し遅らせて、はねる
-const NOTE = { D: 293.66, E: 329.63, G: 392, A: 440, C: 523.25, d: 587.33, e: 659.26, g: 783.99, a: 880, c: 1046.5 };
-// 笛：[音, 長さ(8分音符)]。. は休み
-const FLUTE = 'a3 g1 e2 g2|a2 c1 a1 g2 .2|e3 d1 e1 g1 e2|d2 C1 A1 A2 .2|a1 a1 g1 a1 c2 a2|g1 a1 g1 e1 d2 e2|g2 e1 d1 C1 d1 e1 C1|A4 .4';
+const snap = (c, out, n, t, f, q, len, vol) => { const s = c.createBufferSource(), g = c.createGain(); s.buffer = n; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(filter(c, 'bandpass', f, q)).connect(g).connect(out); s.start(t, (t * 7.3) % 0.4); s.stop(t + len); };
+// 金管：のこぎり波を、吹きはじめだけ明るくする
+const brass = (c, out, t, f, len, vol, bright) => { const o = c.createOscillator(), p = c.createOscillator(), l = filter(c, 'lowpass', f * 2, 0.7), g = c.createGain(); o.type = p.type = 'sawtooth'; o.frequency.setValueAtTime(f * 0.985, t); o.frequency.linearRampToValueAtTime(f, t + 0.03); p.frequency.value = f * 1.003; l.frequency.setValueAtTime(f * 1.5, t); l.frequency.linearRampToValueAtTime(f * bright, t + 0.04); l.frequency.linearRampToValueAtTime(f * bright * 0.6, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.018); g.gain.setValueAtTime(vol * 0.8, t + Math.max(0.02, len - 0.04)); g.gain.linearRampToValueAtTime(0, t + len); o.connect(l); p.connect(l); l.connect(g).connect(out); for (const x of [o, p]) { x.start(t); x.stop(t + len); } };
+const mallet = (c, out, t, f, vol) => { hit(c, out, t, f, f, 0.20, vol); hit(c, out, t, f * 3.93, f * 3.93, 0.05, vol * 0.45); };
+const melody = fn => TUNE.split('|').forEach((bar, b) => { let t = b * BAR; for (const w of bar.split(' ')) { const len = Number(w[1]) * BEAT / 2; if (PITCH[w[0]]) fn(t, midi(PITCH[w[0]]), len); t += len; } });
 const SONGS = {
   base: c => {
     const n = noise(c, 1).buffer, o = c.destination;
-    grid(['O..o..O...o.O...', 'O..o..O.o.o.O.o.', 'O..o..O...o.O...', 'O.oo..O.O.O.o.oo'], (t, k) => { const v = k === 'O' ? 0.8 : 0.42; hit(c, o, t, 118, 56, 0.42, v); snap(c, o, n, t, 380, 0.8, 0.07, v * 0.5); });
-    grid(['x.xxx.xxx.xxx.xx'], (t, k, b) => { const i = Math.round(t / S16) % 4 === 0; hit(c, o, t, 2630, 2620, i ? 0.16 : 0.05, i ? 0.075 : 0.035, 'triangle'); hit(c, o, t, 4170, 4160, i ? 0.10 : 0.04, i ? 0.04 : 0.02); });
-    // 三味線ふうの低い弦
-    grid(['A..A..E.A..G..E.', 'A..A..C.A..G..E.', 'D..D..A.D..E..G.', 'A..A..E.G..E..A.'], (t, k) => { const g = c.createGain(); g.gain.value = 0.55; g.connect(filter(c, 'lowpass', 1500, 0.8)).connect(o); hit(c, g, t, NOTE[k] / 2, NOTE[k] / 2 - 0.5, 0.26, 0.30, 'sawtooth'); snap(c, o, n, t, 2200, 1.5, 0.02, 0.10); });
+    for (let b = 0; b < BARS; b++) { const [root, fifth, up] = CHORD[HARMONY[b]]; for (let i = 0; i < 4; i++) {
+      const t = b * BAR + i * BEAT; brass(c, o, t, midi(i % 2 ? fifth : root) / (root > 45 ? 1 : 1), BEAT * 0.42, 0.34, 3.2);            // ブン
+      for (const k of up) brass(c, o, t + BEAT / 2, midi(k), BEAT * 0.26, 0.075, 3.5);                      // チャッ
+      hit(c, o, t, 95, 48, 0.16, i % 2 ? 0.30 : 0.55); snap(c, o, n, t + BEAT / 2, 2100, 0.7, 0.09, 0.42); if (i === 3) { snap(c, o, n, t + S16 * 3, 2100, 0.7, 0.05, 0.22); }
+    } if (b % 4 === 0) snap(c, o, n, b * BAR, 7200, 0.5, 0.9, 0.30); }
   },
-  tune: c => {
-    const n = noise(c, 1).buffer; FLUTE.split('|').forEach((bar, b) => { let t = b * BAR; for (const w of bar.split(' ')) {
-      const f = NOTE[w[0]], len = Number(w[1]) * BEAT / 2, at = t; t += len; if (!f) continue;
-      const g = c.createGain(), v = c.createOscillator(), vd = c.createGain(), end = at + len * 0.94; v.frequency.value = 5.6; vd.gain.setValueAtTime(0, at); vd.gain.linearRampToValueAtTime(f * 0.012, at + Math.min(0.3, len)); v.connect(vd); v.start(at); v.stop(end);
-      g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.42, at + 0.03); g.gain.setValueAtTime(0.36, Math.max(at + 0.04, end - 0.05)); g.gain.linearRampToValueAtTime(0, end); g.connect(c.destination);
-      for (const [k, a] of [[1, 0.75], [2, 0.2], [3, 0.06]]) { const o = c.createOscillator(), h = c.createGain(); h.gain.value = a; o.frequency.setValueAtTime(f * k * 1.12, at); o.frequency.exponentialRampToValueAtTime(f * k, at + 0.035); vd.connect(o.frequency); o.connect(h).connect(g); o.start(at); o.stop(end); }   // 指打ちの前打音
-      const s = c.createBufferSource(), h = c.createGain(); s.buffer = n; s.loop = true; h.gain.value = 0.16; s.connect(filter(c, 'bandpass', f * 2, 2)).connect(h).connect(g); s.start(at); s.stop(end);
-    } });
-  },
+  tune: c => { const o = c.destination; melody((t, f, len) => { brass(c, o, t, f, len * 0.82, 0.22, 4.5); mallet(c, o, t, f * 2, 0.20); }); },
   drive: c => {
     const n = noise(c, 1).buffer, o = c.destination;
-    grid(['T.ttT.ttT.ttTttt', 'T.ttT.ttTtTtTTTT'], (t, k) => { const v = k === 'T' ? 0.42 : 0.2; hit(c, o, t, 460, 330, 0.09, v, 'triangle'); snap(c, o, n, t, 2600, 0.9, 0.05, v * 0.8); });
-    grid(['O...O...O...O.O.'], t => { hit(c, o, t, 92, 44, 0.5, 0.75); });
+    for (let i = 0; i < BARS * 16; i++) { const t = i * S16, a = i % 4 === 0 ? 0.42 : i % 4 === 2 ? 0.30 : 0.17; snap(c, o, n, t, 2300, 0.6, 0.06, a); hit(c, o, t, 210, 180, 0.05, a * 0.5, 'triangle'); }     // 小太鼓の刻み
+    for (let b = 0; b < BARS; b++) { const up = CHORD[HARMONY[b]][2]; for (let i = 0; i < 8; i++) mallet(c, o, b * BAR + i * BEAT / 2 + S16, midi(up[[0, 1, 2, 1, 0, 2, 1, 2][i]] + 24), 0.09); if (b % 2 === 0) snap(c, o, n, b * BAR, 6500, 0.4, 0.7, 0.42); hit(c, o, b * BAR, 80, 40, 0.3, 0.6); hit(c, o, b * BAR + BEAT * 2, 80, 40, 0.3, 0.5); }
   },
 };
-const songs = async (Off, buf) => { const len = Math.round(SONG * RATE); await Promise.all(Object.entries(SONGS).map(async ([k, make]) => {
-  const c = new Off(1, len + RATE, RATE); make(c); const all = (await c.startRendering()).getChannelData(0), b = new Off(1, 1, RATE).createBuffer(1, len, RATE), d = b.getChannelData(0);
-  d.set(all.subarray(0, len)); for (let i = 0; i < RATE; i++) d[i] += all[len + i]; buf['song_' + k] = b;   // 終わりの余韻を頭に重ね、切れ目をなくす
+const songs = async (Off, buf) => { const len = Math.round(SONG * SR); await Promise.all(Object.entries(SONGS).map(async ([k, make]) => {
+  const c = new Off(1, len + SR, SR); make(c); const all = (await c.startRendering()).getChannelData(0), b = new Off(1, 1, SR).createBuffer(1, len, SR), d = b.getChannelData(0);
+  d.set(all.subarray(0, len)); for (let i = 0; i < SR; i++) d[i] += all[len + i]; buf['song_' + k] = b;   // 終わりの余韻を頭に重ね、切れ目をなくす
 })); };
 
 export function createAudio(muted) {

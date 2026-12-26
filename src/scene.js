@@ -80,6 +80,7 @@ export async function createScene(canvas, light, onProgress) {
     const g = Math.abs(r); let y = ROPE_Y;
     if (g < FRONT - 0.28) y -= v.slack * 0.46 * (1 - (g / (FRONT - 0.28)) ** 2);   // 両手の間で、綱が自重で垂れる
     else if (r < 0 && g > FRONT) y -= v.slack * 0.13 * Math.abs(Math.sin((g - FRONT) / GAP * Math.PI));
+    if (r < 0) y += v.slack * 0.11 * smooth((g - 0.35) / 0.55);      // 相手が立ち上がると、握った綱も持ち上がる
     y += Math.sin(v.time * 95 + r * 4 + ph) * 0.006 * clamp(1 - v.slack * 1.4) * clamp(2.4 - g);
     y = lerp(y, r < 0 ? v.ay.foe : v.ay.own, smooth((g - TAIL + 0.35) / 0.55));
     y = lerp(y, RR, smooth((g - TAIL - 0.42) / 0.8));
@@ -141,7 +142,7 @@ export async function createScene(canvas, light, onProgress) {
     Qo.lean = (0.48 + 0.40 * v.own + 0.32 * yank + 0.10 * v.surge + 0.30 * v.heave - 0.10 * v.low) * on; Qo.crouch = (0.92 - 0.12 * v.own + 0.62 * v.low - 0.45 * v.heave) * on; Qo.effort = v.own * on; Qo.fall = v.fall; Qo.tremble = live ? tired * 1.8 + v.own * 0.5 : 0; Qo.stumble = v.surge * (1 - v.own) * 0.8;
     Qo.raise = live && !m.held && going ? 0.45 * (0.5 + 0.5 * Math.sin(v.time * 6)) * clamp(1.35 - m.breath) : 0; Qo.mouth = Math.max(win * 0.6, tired * 0.6, v.fall * 0.6); Qo.cheer = win; Qo.droop = lose; Qo.grip = m.over && v.over > 0.15 ? 0 : 1;
     Qf.lean = Math.max(-0.25, (going ? lerp(0.86 + 0.24 * v.surge - 0.05 * sink, 0.10, clamp(up)) : 0.35) * on - 0.62 * yank - 0.5 * v.brk);
-    Qf.crouch = lerp(0.86, 0.12, clamp(up)) * on + 0.15 * v.brk; Qf.raise = pull ? up - 0.45 * sink : 0; Qf.effort = pull ? 1 - clamp(up) : 0; Qf.mouth = Math.max(clamp(up), shout, v.surge, v.brk * 0.7, lose * 0.6);
+    Qf.crouch = lerp(0.86, 0.22, clamp(up)) * on + 0.15 * v.brk; Qf.raise = pull ? up - 0.45 * sink : 0; Qf.effort = pull ? 1 - clamp(up) : 0; Qf.mouth = Math.max(clamp(up), shout, v.surge, v.brk * 0.7, lose * 0.6);
     Qf.stumble = clamp(yank * 1.4 + v.brk); Qf.tremble = pull ? 0.35 + sink * 0.8 + v.surge : 0; Qf.cheer = lose; Qf.droop = win; Qf.grip = m.over && v.over > 0.15 ? 0 : 1;
 
     // 息：力を入れている間は少しずつ吐き、吸う時は口へ吸い込まれる
@@ -152,6 +153,7 @@ export async function createScene(canvas, light, onProgress) {
       else if (Math.random() < 0.5) puff(x, y, z + 0.04, rnd(0.1), 0.05, 0.4, 0.07, 0.16 + shout * 0.3, 0.4, 1);
     } : null;
 
+    for (let i = 1; i <= 4; i++) { mats['own' + i].userData.strain(Math.max(Qo.effort, v.surge * 0.8, tired * 0.7) * on); mats['foe' + i].userData.strain(clamp(Qf.effort * (0.65 + 0.5 * sink) + v.surge * 0.5)); }
     for (const p of foe) person(p, 1, m.pos, Qf);
     for (const p of own) person(p, -1, m.pos, Qo);
     if (surge && Math.random() < dt * 30) kickDust(foe, 1, 1, 1);

@@ -24,7 +24,7 @@ sv(np.dstack([-(np.roll(hh, -1, 1) - np.roll(hh, 1, 1)) * .5 + .5, (np.roll(hh, 
 
 # 360度の背景
 if os.environ.get('TEX'): raise SystemExit('OK tex')
-bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 40; sc.cycles.use_denoising = True
+bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 24; sc.cycles.use_denoising = True
 def mat(nm, col, rough=.9, var=0, trans=0):
     m = bpy.data.materials.new(nm); m.use_nodes = True; nt = m.node_tree; p = nt.nodes['Principled BSDF']; p.inputs['Base Color'].default_value = (*col, 1); p.inputs['Roughness'].default_value = rough
     if var:
@@ -81,10 +81,43 @@ for a in list(np.linspace(1.95, 2.75, 5)) + list(np.linspace(-.35, .45, 4)) + li
     for u in (-2.6, 0, 2.6):
         for w_ in (-1.8, 1.8): q = P(u, w_, 0); box(q[0], q[1], 0, .06, .06, 2.2, pole)
     for u in (-1.6, .2, 1.7): q = P(u, .3, 0); box(q[0], q[1], .68, 1.5, .5, .05, frame, a + pi / 2)
-    for k in range(9):                                                            # 見ている人たち（遠くてぼける）
-        u, w_ = rng.uniform(-2.4, 2.4), rng.uniform(-1.9, 1.4); q = P(u, w_, 0); hh = rng.uniform(1.0, 1.25); m = mat('pp', tuple(rng.choice([(.65, .65, .63), (.10, .16, .34), (.45, .08, .07), (.16, .17, .18), (.62, .50, .16)])))
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=8, radius=1, location=(q[0], q[1], hh * .62)); o = bpy.context.object; o.scale = (.21, .17, hh * .62); o.data.materials.append(m)
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=8, radius=.115, location=(q[0], q[1], hh * 1.24 + .1)); bpy.context.object.data.materials.append(mat('hd', (.45, .27, .18) if k % 3 else (.03, .025, .02)))
+# 観客：ゲームの人物モデルを読みこみ、服の色と姿勢を変えて並べる
+import json
+from PIL import ImageOps
+INFO = json.load(open(f'{OUT}/people.json')); BN = ['hips', 'spine', 'chest', 'neck', 'head', 'jaw'] + [b + s_ for s_ in 'LR' for b in ('clav', 'uarm', 'farm', 'hand', 'thigh', 'shin', 'foot')]
+def model(nm, pose):
+    q = INFO[nm]; n_, raw = q['n'], open(f'{OUT}/{nm}.bin', 'rb').read(); o = 0
+    def rd(t, k):
+        nonlocal o; a = np.frombuffer(raw, t, n_ * k, o).reshape(n_, k); o += a.nbytes; return a
+    P, uv, _, bi, bw, _ = rd('<i2', 3) / 32767 * 2, rd('<u2', 2) / 65535, rd('i1', 3), rd('u1', 4), rd('u1', 4) / 255, rd('i1', 3); ix = np.frombuffer(raw, '<u2', q['i'], o).reshape(-1, 3); J = {k: np.array(v) for k, v in q['joints'].items()}; P = P.copy()
+    wt = lambda names: sum((bw * (bi == BN.index(b))).sum(1) for b in names)
+    def turn(names, c, ax, ang):
+        nonlocal P; w_ = wt(names)[:, None]; d = P - c; ax = np.array(ax, float); ax /= np.linalg.norm(ax); R = d * cos(ang) + np.cross(ax, d) * sin(ang) + np.outer(d @ ax, ax) * (1 - cos(ang)); P = P * (1 - w_) + (c + R) * w_
+        for k in list(J):
+            if k in names: d1 = J[k] - c; J[k] = c + d1 * cos(ang) + np.cross(ax, d1) * sin(ang) + ax * (d1 @ ax) * (1 - cos(ang))
+    for s_, e in (('L', 1), ('R', -1)):
+        up, fa = pose[0 if e > 0 else 1]; turn(['uarm' + s_, 'farm' + s_, 'hand' + s_], J['uarm' + s_], (0, 0, 1), e * up); turn(['farm' + s_, 'hand' + s_], J['farm' + s_], (1, 0, 0) if up < .5 else (0, 0, 1), -fa if up < .5 else e * fa)
+    return P, uv, ix
+POSES = [((-.55, .3), (-.55, .2)), ((1.9, .5), (1.9, .4)), ((-.5, 1.5), (1.8, .6)), ((-.5, 1.7), (-.5, 1.7))]
+TINT = [((.80, .80, .78), (.10, .13, .22), (.80, .78, .74)), ((.12, .22, .45), (.35, .33, .30), (.16, .25, .50)), ((.55, .12, .10), (.12, .13, .16), (.55, .12, .10)), ((.20, .34, .22), (.40, .34, .25), (.70, .68, .60)), ((.70, .56, .22), (.14, .17, .28), (.65, .52, .20)), ((.50, .52, .58), (.08, .08, .10), (.12, .12, .14))]
+crowd = []
+for t_, nm in enumerate([f'{a_}{b_}' for a_ in ('own', 'foe') for b_ in (1, 2, 3, 4)]):
+    tex = np.array(Image.open(f'{OUT}/{nm}.jpg').resize((512, 512))).astype(float) / 255; tex = np.where(tex <= .04045, tex / 12.92, ((tex + .055) / 1.055) ** 2.4)
+    for v_ in range(3):
+        A_, B_, C_ = (np.array(c_) for c_ in TINT[(t_ + v_ * 2 + v_ // 2) % 6]); im = tex.copy(); R_, G_ = tex[:, 256:, :1], tex[:, 256:, 1:2]; im[:, 256:] = R_ * (B_ * (1 - G_) + A_ * G_); im[:130, 256:341] = tex[:130, 256:341]; im[:130, 341:] = tex[:130, 341:, :1] * C_
+        bi_ = bpy.data.images.new('p', 512, 512); bi_.colorspace_settings.name = 'Non-Color'; bi_.pixels.foreach_set(np.dstack([im[::-1], np.ones((512, 512))]).astype('f').ravel()); m = mat('pp', (1, 1, 1), .85); tn = m.node_tree.nodes.new('ShaderNodeTexImage'); tn.image = bi_; m.node_tree.links.new(tn.outputs[0], m.node_tree.nodes['Principled BSDF'].inputs['Base Color'])
+        P, uv, ix = model(nm, POSES[(t_ + v_) % 4]); me = bpy.data.meshes.new('p'); me.from_pydata([(p[0], -p[2], p[1]) for p in P], [], ix.tolist()); ul = me.uv_layers.new(); ul.data.foreach_set('uv', np.column_stack([uv[ix.ravel(), 0], uv[ix.ravel(), 1]]).astype('f').ravel()); me.polygons.foreach_set('use_smooth', np.ones(len(ix), bool)); me.materials.append(m); crowd.append(me)
+def stand(a, d, scale=1.):
+    o = bpy.data.objects.new('p', crowd[rng.integers(len(crowd))]); o.location = (cos(a) * d, sin(a) * d, 0); o.rotation_euler[2] = a - pi / 2 + rng.uniform(-.35, .35); o.scale = (scale,) * 3; sc.collection.objects.link(o)
+for lo_, hi_, n_ in ((1.80, 2.92, 62), (-.52, .62, 52), (3.52, 4.78, 62), (.62, 1.80, 26), (2.95, 3.5, 12), (4.8, 5.75, 26)):
+    for k in range(n_): stand(lo_ + (hi_ - lo_) * (k + rng.uniform(.1, .9)) / n_, rng.choice([19.6, 20.6, 21.8, 24.6]) + rng.uniform(-.3, .3), rng.choice([1, 1, 1, .97, .76, .68]))
+# 三角の旗をつないだ飾りと、見物の線の縄
+FL = [mat('fl', c_, .8) for c_ in ((.62, .05, .04), (.80, .60, .05), (.05, .20, .50), (.75, .75, .73), (.06, .34, .14))]
+for k in range(14):
+    a0, a1 = k / 14 * 2 * pi, (k + 1) / 14 * 2 * pi; p0, p1 = np.array([cos(a0) * 18.6, sin(a0) * 18.6]), np.array([cos(a1) * 18.6, sin(a1) * 18.6]); box(*p0, 0, .07, .07, 4.7, pole)
+    for i_ in range(26):
+        t0_, t1_ = (i_ + .1) / 26, (i_ + .85) / 26; zz = lambda t: 4.6 - 1.0 * 4 * t * (1 - t); q0, q1 = p0 + (p1 - p0) * t0_, p0 + (p1 - p0) * t1_; qm = (q0 + q1) / 2
+        obj('fl', [(*q0, zz(t0_)), (*q1, zz(t1_)), (qm[0] + rng.uniform(-.05, .05), qm[1] + rng.uniform(-.05, .05), zz((t0_ + t1_) / 2) - .34)], [(0, 1, 2)], FL[i_ % 5])
 gm = mat('ground', (.56, .37, .20)); obj('g', [(-90, -90, 0), (90, -90, 0), (90, 90, 0), (-90, 90, 0)], [(0, 1, 2, 3)], gm)
 hedge = mat('h', (.05, .10, .03), .7, .4)
 wd = bpy.data.worlds.new('w'); sc.world = wd; wd.use_nodes = True; nt = wd.node_tree; sk = nt.nodes.new('ShaderNodeTexSky')
@@ -97,6 +130,6 @@ L = nt.links.new; L(tc.outputs['Generated'], mp.inputs[0]); L(mp.outputs[0], nz.
 su = bpy.data.lights.new('s', 'SUN'); su.energy = 3.6; su.angle = .01; su.color = (1, .93, .82); so = bpy.data.objects.new('s', su); so.rotation_euler = (.72, 0, .55); sc.collection.objects.link(so)
 ca = bpy.data.cameras.new('c'); ca.type = 'PANO'; co = bpy.data.objects.new('c', ca); co.location = (0, 0, 2.6); co.rotation_euler = (pi / 2, 0, 0); sc.collection.objects.link(co); sc.camera = co
 ca.panorama_type = 'EQUIRECTANGULAR'; ca.latitude_min, ca.latitude_max = -.14, .56; ca.longitude_min, ca.longitude_max = -pi, pi
-sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 3072, 342, int(os.environ.get('PCT', 100)); sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .35
+sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 4096, 456, int(os.environ.get('PCT', 100)); sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; sc.view_settings.exposure = .35
 sc.render.filepath = '/tmp/pano.png'; bpy.ops.render.render(write_still=True)
-a = np.array(Image.open('/tmp/pano.png').convert('RGB')).astype(float) / 255; a = gf(a, (.9, .9, 0), mode=('nearest', 'wrap', 'nearest')); sv(a, 'field.jpg', 84); print('OK world', a.shape)
+a = np.array(Image.open('/tmp/pano.png').convert('RGB')).astype(float) / 255; a = gf(a, (.55, .55, 0), mode=('nearest', 'wrap', 'nearest')); sv(a, 'field.jpg', 82); print('OK world', a.shape)

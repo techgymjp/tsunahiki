@@ -4,6 +4,6 @@
     <string name="title_activity_main">Tug of War</string>
     <string name="package_name">jp.techgym.tsunahiki</string>
     <string name="custom_url_scheme">jp.techgym.tsunahiki</string>
-    <!-- Google のテスト用アプリ ID。AdMob でアプリを作ったら、本物の ID に差しかえる -->
-    <string name="admob_app_id">ca-app-pub-3940256099942544~3347511713</string>
+    <!-- AdMob のアプリ ID -->
+    <string name="admob_app_id">ca-app-pub-6411535997477460~8450495062</string>
 </resources>

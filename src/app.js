@@ -3,7 +3,7 @@ import { MODE, VERSION } from './app-config.js';
 
 const UNITS = {
   test: { inter: 'ca-app-pub-3940256099942544/1033173712', reward: 'ca-app-pub-3940256099942544/5224354917', banner: 'ca-app-pub-3940256099942544/9214589741' },   // Google 公式のテスト用
-  production: { inter: '', reward: '', banner: '' },      // AdMob で作ったら入れる。空の種類は、本番では出ない
+  production: { inter: '', reward: '', banner: 'ca-app-pub-6411535997477460/6945841705' },      // AdMob で作ったら入れる。空の種類は、本番では出ない
 };
 const cap = window.Capacitor, native = !!cap?.isNativePlatform?.(), plug = native ? cap.Plugins || {} : {}, Ad = plug.AdMob;
 const testing = MODE !== 'production', ids = UNITS[testing ? 'test' : 'production'], RETRY = 20000;

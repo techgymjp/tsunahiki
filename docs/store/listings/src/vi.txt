@@ -1,0 +1,58 @@
+@lang vi
+@title Kéo Co: Trò Chơi 2 Người
+@short Kéo đúng lúc đối thủ hít vào! Kéo co 3D ngoại tuyến, một mình hoặc hai người
+@cap Kéo đúng lúc họ hít vào!|Tám người, một sức kéo|2 người chơi, một điện thoại|Hạ thấp người, trụ thật vững|Đừng mắc bẫy hít giả|Đánh bại cả sáu đội
+@news Phiên bản đầu tiên. Kéo co tám đấu tám, chơi một mình hoặc hai người trên một điện thoại.
+Kéo co không chỉ cần sức mạnh. Hãy kéo đúng khoảnh khắc đội bạn hít vào, và sợi dây vốn không nhúc nhích sẽ bật mạnh về phía bạn.
+
+Đây là trò chơi kéo co 3D, tám đấu tám, với một ý tưởng thật đơn giản: đọc nhịp thở của đối thủ. Giữ để kéo, thả để thở. Bấm liên tục không giúp được gì. Người thắng là người quan sát kỹ và chọn đúng thời điểm. Mỗi hiệp dài nhiều nhất khoảng 30 giây, rất hợp để chơi trên xe buýt, trong giờ ra chơi hay lúc nghỉ ngơi ở nhà.
+
+■ Cách chơi
+{HOW}
+
+■ Hãy nhìn con người
+Không có biểu tượng nào báo cho bạn lúc cần nhấn. Manh mối chỉ là sợi dây và cơ thể của đội bên kia: vai nhô lên, miệng mở ra, sợi dây đang căng hơi chùng xuống. Nhấn ngay lúc đó, cả đội bạn sẽ cùng kéo. Đây vừa là trò chơi phản xạ, vừa là trò chơi nhịp điệu, vừa là cuộc đấu trí, chỉ với một ngón tay.
+
+■ Sáu đội, sáu thói quen
+• {r0}: thở chậm, rất hợp để làm quen
+• {r1}: hơi thở ngắn, nhịp độ nhanh
+• {r2}: tám người to lớn, tấn công hết lần này đến lần khác
+• {r3}: tiếng hô của họ làm bạn rối nhịp
+• {r4}: giả vờ hít vào để đánh lừa bạn
+• {r5}: khi bị dồn ép, họ đổi nhịp thở
+Thắng hai hiệp để đi tiếp. Đánh bại cả sáu đội và bạn là nhà vô địch.
+
+■ Lội ngược dòng từ bờ vực
+Sắp bị kéo qua vạch? Vẫn chưa hết đâu. Càng gần thua, cú kéo đúng lúc càng mạnh. Ba cú kéo hoàn hảo liên tiếp, và đội bên kia sẽ sụp đổ.
+
+■ Hai người, một điện thoại
+{DUEL}
+Bạn chỉ cần một chiếc điện thoại: không cần máy thứ hai, không cần tài khoản, không cần mạng. Hãy thách đấu bạn bè, anh chị em, người yêu hoặc con cái, mặt đối mặt, ai thắng hai hiệp trước là người chiến thắng. Đây là trò chơi tiệc tùng nhanh gọn cho giờ ra chơi, chuyến đi xa và buổi tối bên gia đình.
+
+■ Đối thủ hôm nay
+Mỗi ngày có một đội đặc biệt, và bạn chỉ được đấu với họ một trận mỗi ngày. Trong cùng một ngày, mọi người gặp cùng một đối thủ, nên hãy chia sẻ kết quả để so tài. Nếu dừng giữa chừng, bạn có thể chơi tiếp từ chỗ cũ.
+
+■ Ngày hội thể thao bằng 3D
+Dây cờ nhiều màu, lều trắng, khán giả reo hò, bụi bay dưới chân và âm nhạc rộn ràng. Mỗi người ngả lưng, nắm dây, vấp chân và thở theo cách riêng, giống như những trận kéo co ở hội làng hay ở trường học.
+
+■ Dành cho bạn nếu bạn đang tìm
+• trò chơi ngoại tuyến, không cần wifi
+• trò chơi 2 người trên cùng một máy
+• trò chơi nhẹ nhàng, trò chơi nhỏ bằng một ngón tay
+• trò chơi thể thao và thi sức mạnh như sumo hay vật tay
+• thử thách phản xạ và canh thời điểm
+• trò chơi dân gian, trò chơi gia đình cho trẻ em và người lớn
+
+■ Mẹo để thắng
+• Kéo mãi sẽ hết hơi. Hãy thả tay khi đối thủ còn đứng vững
+• Họ hít thật sâu nghĩa là sắp tổng tấn công, hãy giữ hơi cho mình
+• Khi bị tấn công, kéo ngón tay xuống để hạ thấp người
+• Kéo trúng rồi thì vuốt ngay lên trên để kéo thêm một nhịp
+
+■ Tính năng
+• Màn hình dọc, điều khiển bằng một ngón tay
+• Giải đấu một người và trận đấu hai người
+• Không cần đăng ký, tắt tiếng vẫn chơi được
+• 20 ngôn ngữ
+
+Có chứa quảng cáo. Khi thua, bạn có thể chọn xem quảng cáo để chơi lại hiệp cuối, mỗi trận một lần.

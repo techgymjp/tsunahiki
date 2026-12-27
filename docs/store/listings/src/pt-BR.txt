@@ -1,0 +1,57 @@
+@lang pt
+@title Cabo de Guerra: 2 Jogadores
+@short Puxe quando eles respirarem! Cabo de guerra 3D, offline e para duas pessoas
+@cap Puxe quando eles respirarem!|Oito amigos, uma só puxada|2 jogadores, um só celular|Abaixe e segure o ataque|Não caia na finta|Vença os seis times
+@news Primeira versão. Aproveite o cabo de guerra de oito contra oito, sozinho ou com um amigo no mesmo celular.
+No cabo de guerra, não vence só quem é mais forte. Puxe no instante em que o outro time toma ar, e a corda que não saía do lugar vem de uma vez para o seu lado.
+
+Este é um jogo de cabo de guerra em 3D, oito contra oito, com uma ideia simples: ler a respiração do adversário. Segure para puxar e solte para respirar. Não adianta apertar sem parar: vence quem observa bem e escolhe a hora certa. Cada rodada dura no máximo uns 30 segundos, perfeita para o ônibus, o recreio ou aquele tempinho livre em casa.
+
+■ Como jogar
+{HOW}
+
+■ Olhe para as pessoas
+Nenhum ícone avisa quando apertar. As pistas são a corda e os corpos do outro lado: os ombros sobem, as bocas se abrem e a corda esticada cede um pouco. Aperte nessa hora e o seu time inteiro puxa junto. É um jogo de reflexo, de ritmo e de sangue-frio, com um dedo só.
+
+■ Seis times, seis manias
+• {r0}: respiração lenta, ótimos para começar
+• {r1}: respiração curta e ritmo acelerado
+• {r2}: oito gigantes que atacam sem parar
+• {r3}: os gritos atrapalham o seu ritmo
+• {r4}: fingem respirar para enganar você
+• {r5}: encurralados, eles mudam o ritmo
+Vença duas rodadas para avançar. Ganhe dos seis times e seja campeão.
+
+■ Viradas emocionantes
+Está quase na linha? Ainda não acabou. Quanto mais perto da derrota, mais forte fica uma puxada na hora certa. Acerte três puxadas perfeitas seguidas e o outro time desaba.
+
+■ Dois jogadores em um celular
+{DUEL}
+Basta um celular: sem segundo aparelho, sem conta e sem internet. Desafie amigos, irmãos, filhos ou o seu amor, cara a cara, em melhor de três. É um jogo de festa rápido para o recreio, as viagens e as reuniões de família.
+
+■ Time de hoje
+Cada data traz um time especial, e você só pode jogar uma partida por dia contra ele. No mesmo dia, todos enfrentam as mesmas manias, então compartilhe o resultado e compare. Se parar no meio, dá para continuar depois.
+
+■ Uma gincana em 3D
+Bandeirinhas, tendas brancas, torcida animada, poeira nos pés e música de festa. Cada pessoa se inclina, agarra a corda, tropeça e respira do seu jeito.
+
+■ Feito para quem procura
+• jogos offline, que funcionam sem wi-fi
+• jogos para duas pessoas no mesmo celular
+• jogos casuais e minijogos simples, de um dedo só
+• jogos de esporte e de força, como sumô e queda de braço
+• desafios de reflexo e de tempo certo
+• brincadeiras de gincana e jogos para a família e as crianças
+
+■ Dicas
+• Puxar sem parar cansa o time. Solte enquanto eles estão firmes
+• Respiração muito funda é sinal de ataque: guarde o seu fôlego
+• Durante o ataque, arraste para baixo e fique bem agachado
+
+■ Recursos
+• Tela vertical e controle com um dedo
+• Torneio solo e duelo para dois
+• Sem cadastro e dá para jogar sem som
+• 20 idiomas
+
+Contém anúncios. Se perder, você pode assistir a um anúncio para repetir a última rodada, uma vez por partida.

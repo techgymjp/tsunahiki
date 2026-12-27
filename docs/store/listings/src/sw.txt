@@ -1,0 +1,57 @@
+@lang sw
+@title Kuvuta Kamba: Wachezaji 2
+@short Vuta wapinzani wakivuta pumzi! Kuvuta kamba 3D bila mtandao, peke yako au wawili
+@cap Vuta wanapovuta pumzi!|Watu wanane, nguvu moja|Wachezaji 2, simu moja|Inama chini, stahimili|Usidanganywe na pumzi bandia|Washinde timu zote sita
+@news Toleo la kwanza. Kuvuta kamba, wanane kwa wanane, peke yako au wawili kwenye simu moja.
+Kuvuta kamba si nguvu peke yake. Vuta wakati uleule timu nyingine inapovuta pumzi, na kamba iliyokuwa haisogei itakuja kwako kwa kishindo.
+
+Huu ni mchezo wa kuvuta kamba wa 3D, wanane kwa wanane, wenye wazo rahisi: soma pumzi ya wapinzani. Shikilia ili kuvuta, achia ili kupumua. Kugusa skrini harakaharaka hakusaidii. Anayeshinda ni yule anayetazama kwa makini na kuchagua wakati sahihi. Raundi moja huchukua sekunde 30 hivi kwa upeo, kwa hiyo unafaa kwenye daladala, wakati wa mapumziko au ukiwa nyumbani.
+
+■ Jinsi ya kucheza
+{HOW}
+
+■ Watazame watu
+Hakuna alama inayokuambia wakati wa kubonyeza. Vidokezo ni kamba na miili ya walio mbele yako: mabega yanainuka, midomo inafunguka, na kamba iliyokaza inalegea kidogo. Bonyeza hapo hapo, na timu yako yote itavuta pamoja. Ni mchezo wa wepesi, wa mdundo na wa utulivu wa akili, kwa kidole kimoja tu.
+
+■ Timu sita, tabia sita
+• {r0}: wanapumua polepole, wazuri wa kuanza nao
+• {r1}: pumzi fupi na mwendo wa kasi
+• {r2}: watu wanane wakubwa wanaoshambulia tena na tena
+• {r3}: kelele zao huvuruga mdundo wako
+• {r4}: hujifanya wanavuta pumzi ili wakudanganye
+• {r5}: wakibanwa, hubadilisha mdundo
+Shinda raundi mbili ili usonge mbele. Zishinde timu zote sita uwe bingwa.
+
+■ Kugeuza matokeo ukiwa ukingoni
+Unakaribia kuvutwa kupita mstari? Bado haijaisha. Kadiri unavyokaribia kushindwa, ndivyo mvuto wa wakati sahihi unavyokuwa na nguvu zaidi. Vuta mara tatu mfululizo kwa ukamilifu, na timu nyingine itaporomoka.
+
+■ Wachezaji wawili, simu moja
+{DUEL}
+Unahitaji simu moja tu: hakuna kifaa cha pili, hakuna akaunti, hakuna intaneti. Mpe changamoto rafiki, ndugu, mpenzi au mtoto wako, uso kwa uso, wa kwanza kushinda raundi mbili ndiye mshindi. Ni mchezo wa haraka wa sherehe kwa mapumziko ya shule, safari na jioni za familia.
+
+■ Timu ya leo
+Kila tarehe huleta timu maalum, na unaweza kucheza nayo mechi moja tu kwa siku. Siku hiyo kila mtu hukutana na wapinzani walewale, kwa hiyo shiriki matokeo yako na mlinganishe. Ukiacha katikati, unaweza kuendelea ulipoishia.
+
+■ Siku ya michezo kwa 3D
+Bendera za rangi, mahema meupe, watazamaji wanaoshangilia, vumbi miguuni na muziki wa kuchangamsha. Kila mtu huegemea, hushika kamba, hujikwaa na hupumua kwa namna yake, kama mashindano ya kuvuta kamba shuleni au kijijini.
+
+■ Unakufaa ukitafuta
+• michezo ya nje ya mtandao, isiyohitaji wifi
+• michezo ya watu wawili kwenye simu moja
+• michezo rahisi na midogo ya kidole kimoja
+• michezo ya spoti na ya nguvu kama sumo au kupimana mikono
+• changamoto za wepesi na za kulenga wakati
+• michezo ya familia kwa watoto na watu wazima
+
+■ Vidokezo vya ushindi
+• Kuvuta bila kupumzika huwachosha. Achia wakiwa bado imara
+• Pumzi ndefu sana ina maana shambulio linakuja, hifadhi pumzi yako
+• Wakishambulia, telezesha kidole chini ili timu iiname
+
+■ Sifa
+• Skrini ya wima, kidole kimoja
+• Mashindano ya peke yako na pambano la wawili
+• Hakuna kujisajili, unachezeka hata bila sauti
+• Lugha 20
+
+Una matangazo. Ukishindwa, unaweza kuchagua kutazama tangazo ili kurudia raundi ya mwisho, mara moja kwa kila mechi.

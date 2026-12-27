@@ -1,0 +1,58 @@
+@lang tr
+@title Halat Çekme: 2 Kişilik Oyun
+@short Rakip nefes alırken çek! 3D halat çekme, internetsiz, tek başına ya da iki kişi
+@cap Onlar nefes alırken çek!|Sekiz kişi, tek hamle|2 oyuncu, tek telefon|Çömel ve saldırıya dayan|Sahte nefese kanma|Altı takımı da yen
+@news İlk sürüm. Sekize sekiz halat çekme: tek başına ya da aynı telefonda iki kişi.
+Halat çekme yalnızca güç işi değildir. Karşı takım nefes aldığı anda çek; yerinden oynamayan halat bir anda sana doğru gelir.
+
+Bu, basit bir fikre dayanan, sekize sekiz bir 3D halat çekme oyunu: rakibin nefesini oku. Çekmek için basılı tut, nefes almak için bırak. Ekrana hızlı hızlı dokunmak işe yaramaz. İyi izleyen ve doğru anı seçen kazanır. Bir tur en fazla 30 saniye kadar sürer; otobüste, teneffüste ya da evde kısa bir molada oynamak için idealdir.
+
+■ Nasıl oynanır
+{HOW}
+
+■ İnsanlara bak
+Hiçbir simge sana ne zaman basacağını söylemez. İpuçları yalnızca halat ve karşındaki bedenlerdir: omuzlar kalkar, ağızlar açılır, gergin halat biraz gevşer. Tam o anda bas, bütün takımın birlikte çeksin. Tek parmakla oynanan bir refleks, ritim ve soğukkanlılık oyunu.
+
+■ Altı takım, altı alışkanlık
+• {r0}: yavaş nefes alırlar, başlangıç için ideal
+• {r1}: kısa nefes ve hızlı tempo
+• {r2}: tekrar tekrar yüklenen sekiz iri yarı rakip
+• {r3}: bağırışları ritmini bozar
+• {r4}: nefes alıyormuş gibi yapıp seni kandırırlar
+• {r5}: köşeye sıkışınca ritimlerini değiştirirler
+İlerlemek için iki tur kazan. Altı takımı da yen ve şampiyon ol.
+
+■ Uçurumun kenarından dönüş
+Çizgiye çok mu yaklaştın? Daha bitmedi. Yenilgiye ne kadar yakınsan, doğru zamanlanmış bir çekiş o kadar güçlü olur. Arka arkaya üç kusursuz çekiş yap, karşı takım dağılsın.
+
+■ Tek telefonda iki kişi
+{DUEL}
+Tek bir telefon yeter: ikinci cihaz yok, hesap yok, internet yok. Arkadaşına, kardeşine, sevgiline ya da çocuğuna meydan oku; yüz yüze, iki turu ilk alan kazanır. Teneffüs, yolculuk ve aile akşamları için hızlı ve neşeli bir parti oyunu.
+
+■ Bugünün takımı
+Her tarihte özel bir takım çıkar ve onunla günde yalnızca bir maç yapabilirsin. Aynı gün herkes aynı rakiple karşılaşır; sonucunu paylaş ve karşılaştır. Yarıda bırakırsan kaldığın yerden devam edebilirsin.
+
+■ 3D spor şenliği
+Renkli bayraklar, beyaz çadırlar, coşkulu seyirciler, ayakların altında toz ve neşeli bir müzik. Herkes kendi tarzında geriye yaslanır, halatı kavrar, sendeler ve nefes alır; tıpkı okul bahçesindeki ve köy şenliğindeki halat çekme yarışları gibi.
+
+■ Şunları arıyorsan tam sana göre
+• internetsiz oyunlar, wifi gerektirmeyen oyunlar
+• aynı telefonda iki kişilik oyunlar
+• tek parmakla oynanan basit ve küçük oyunlar
+• spor oyunları, sumo ve bilek güreşi gibi güç yarışları
+• refleks ve zamanlama meydan okumaları
+• çocuklar ve yetişkinler için aile oyunları
+
+■ İpuçları
+• Sürekli çekmek takımı yorar. Onlar sağlam dururken bırak
+• Çok derin bir nefes, saldırının habercisidir; nefesini sakla
+• Saldırı sırasında parmağını aşağı kaydırıp çömel
+• İyi bir çekişten sonra hemen yukarı kaydır ve bir kez daha çek
+
+■ Özellikler
+• Dikey ekran, tek parmakla kontrol
+• Tek kişilik turnuva ve iki kişilik düello
+• Kayıt gerekmez, sessiz de oynanır
+• 20 dil
+
+Reklam içerir. Kaybedersen, son turu yeniden oynamak için reklam izlemeyi seçebilirsin; her maçta bir kez.

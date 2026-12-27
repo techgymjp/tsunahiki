@@ -43,7 +43,7 @@ Web 版はビルド不要。
 - 手元で作る時：`npm ci` → `npm run android:sync` → `npm run android:open`
 - 戻るボタン：試合中は一時停止（画面右上のボタンでも止められる）、題名と結果では終了。ほかのアプリに移ると自動で止まる
 - 版の番号とプライバシーポリシーは「遊び方」の一番下
-- ストアの文と画像：`docs/store/`
+- ストアの文と画像（20言語）：文は `docs/store/listings/src/*.txt` を直して `node scripts/build-listings.mjs`（字数の確認つき。ゲーム内の言葉は自動で差しこむ）。画像は `docs/store/play/`。登録と申請は techgymjp/play-publisher の Actions で行う
 
 ### 広告（AdMob。アプリだけ。Web 版には出ない）
 

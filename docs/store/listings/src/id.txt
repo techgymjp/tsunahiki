@@ -1,0 +1,57 @@
+@lang id
+@title Tarik Tambang 2 Pemain Offline
+@short Tarik saat lawan menarik napas! Tarik tambang 3D, offline, sendiri atau berdua
+@cap Tarik saat mereka bernapas!|Delapan kawan, satu tarikan|2 pemain, satu ponsel|Merendah, tahan serangan|Jangan tertipu napas palsu|Kalahkan keenam tim
+@news Rilis pertama. Nikmati tarik tambang delapan lawan delapan, sendiri atau berdua di satu ponsel.
+Tarik tambang bukan cuma soal tenaga. Tarik tepat saat tim lawan menarik napas, dan tali yang tadinya tidak bergerak langsung meluncur ke arahmu.
+
+Ini gim tarik tambang 3D, delapan lawan delapan, dengan ide yang sederhana: baca napas lawan. Tahan untuk menarik, lepas untuk bernapas. Mengetuk layar cepat-cepat tidak ada gunanya. Yang menang adalah yang jeli melihat dan tepat memilih waktu. Satu ronde paling lama sekitar 30 detik, pas untuk di angkot, jam istirahat, atau santai di rumah.
+
+■ Cara bermain
+{HOW}
+
+■ Perhatikan orangnya
+Tidak ada ikon yang memberi tahu kapan harus menekan. Petunjuknya hanya tali dan tubuh lawan: bahu naik, mulut terbuka, tali yang tegang sedikit mengendur. Tekan saat itu, dan seluruh timmu menarik bersama. Ini gim refleks, gim irama, dan adu mental, cukup dengan satu jari.
+
+■ Enam tim, enam kebiasaan
+• {r0}: napasnya pelan, cocok untuk belajar
+• {r1}: napas pendek dan tempo cepat
+• {r2}: delapan orang bertubuh besar yang terus menyerang
+• {r3}: yel-yel mereka mengacaukan iramamu
+• {r4}: pura-pura menarik napas untuk menipumu
+• {r5}: kalau terdesak, iramanya berubah
+Menangkan dua ronde untuk maju. Kalahkan keenam tim dan jadilah juara.
+
+■ Balik menang dari ujung tanduk
+Hampir terseret melewati garis? Belum selesai. Semakin dekat dengan kekalahan, semakin kuat tarikan yang tepat waktu. Tiga tarikan sempurna berturut-turut, dan tim lawan langsung ambruk.
+
+■ Berdua di satu ponsel
+{DUEL}
+Cukup satu ponsel: tanpa perangkat kedua, tanpa akun, tanpa internet. Tantang teman, kakak, adik, pasangan, atau anakmu, berhadapan langsung, siapa cepat menang dua ronde. Gim pesta yang cepat dan ramai untuk jam istirahat, perjalanan mudik, dan kumpul keluarga.
+
+■ Lawan hari ini
+Setiap tanggal ada tim istimewa, dan kamu hanya boleh melawannya satu kali sehari. Pada hari yang sama, semua orang menghadapi lawan yang sama, jadi bagikan hasilmu dan bandingkan. Kalau berhenti di tengah, kamu bisa melanjutkannya.
+
+■ Suasana lomba tujuh belasan dalam 3D
+Bendera warna-warni, tenda putih, penonton yang bersorak, debu di kaki, dan musik yang meriah. Setiap orang condong, menggenggam, tersandung, dan bernapas dengan caranya sendiri, seperti lomba tarik tambang di kampung.
+
+■ Cocok untukmu yang mencari
+• gim offline yang bisa dimainkan tanpa wifi
+• gim 2 pemain dalam satu ponsel
+• gim kasual ringan dan gim mini satu jari
+• gim olahraga dan adu kuat seperti sumo atau panco
+• tantangan refleks dan ketepatan waktu
+• gim keluarga untuk anak dan orang tua
+
+■ Tips menang
+• Menarik terus membuat tim kehabisan napas. Lepas saat lawan masih kokoh
+• Napas yang sangat dalam berarti serangan akan datang, jadi simpan napasmu
+• Saat diserang, geser jari ke bawah supaya tim merendah
+
+■ Fitur
+• Layar tegak, kendali satu jari
+• Turnamen sendiri dan duel berdua
+• Tanpa daftar, tetap seru tanpa suara
+• 20 bahasa
+
+Berisi iklan. Jika kalah, kamu boleh menonton iklan untuk mengulang ronde terakhir, sekali per pertandingan.

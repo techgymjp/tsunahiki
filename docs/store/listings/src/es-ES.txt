@@ -1,0 +1,57 @@
+@lang es
+@title Tira y afloja: 2 jugadores
+@short ¡Tira cuando cojan aire! Juego de la cuerda en 3D, sin conexión y para dos
+@cap ¡Tira justo cuando cogen aire!|Ocho amigos, un solo tirón|2 jugadores, un solo móvil|Agáchate y aguanta el ataque|No caigas en el engaño|Vence a los seis equipos
+@news Primera versión. Disfruta del tira y afloja de ocho contra ocho, a solas o con un amigo en el mismo móvil.
+En el tira y afloja no gana solo el más fuerte. Si tiras en el instante en que el otro equipo coge aire, la cuerda que no se movía viene de golpe hacia ti.
+
+Este es un juego de la cuerda en 3D, ocho contra ocho, con una idea muy sencilla: leer la respiración del rival. Mantén pulsado para tirar y suelta para respirar. No hace falta machacar la pantalla: ganas observando y eligiendo bien el momento. Cada ronda dura como mucho unos 30 segundos, ideal para el autobús, el recreo o un rato libre en casa.
+
+■ Cómo se juega
+{HOW}
+
+■ Mira a las personas
+Ningún icono te dice cuándo pulsar. Las pistas son la cuerda y los cuerpos de enfrente: los hombros suben, las bocas se abren y la cuerda tensa cede un poco. Pulsa entonces y todo tu equipo tirará a la vez. Es un juego de reflejos, de ritmo y de nervios, con un solo dedo.
+
+■ Seis equipos, seis costumbres
+• {r0}: respiración lenta, perfectos para empezar
+• {r1}: respiran poco y van muy rápido
+• {r2}: ocho gigantes que atacan una y otra vez
+• {r3}: sus gritos te rompen el ritmo
+• {r4}: fingen coger aire para engañarte
+• {r5}: si los acorralas, cambian de ritmo
+Gana dos rondas para pasar. Si vences a los seis, eres campeón.
+
+■ Remontadas al límite
+¿Estás casi en la línea? Aún no has perdido. Cuanto más cerca de la derrota, más fuerte es un tirón bien dado. Encadena tres tirones perfectos y el rival se derrumba.
+
+■ Dos jugadores en un móvil
+{DUEL}
+Solo necesitas un móvil: sin segundo dispositivo, sin cuenta y sin internet. Reta a tus amigos, a tu pareja, a tus hermanos o a tus hijos, cara a cara, a dos rondas ganadas. Es un juego de fiesta rápido para el recreo, los viajes y las tardes en familia.
+
+■ Equipo de hoy
+Cada fecha trae un equipo especial y solo puedes jugar un partido al día contra él. Ese día todos se enfrentan a las mismas costumbres, así que comparte tu resultado. Si lo dejas a medias, puedes continuar después.
+
+■ Una fiesta deportiva en 3D
+Banderines, carpas blancas, público animando, polvo bajo los pies y música alegre. Cada persona se inclina, agarra, tropieza y respira a su manera.
+
+■ Te gustará si buscas
+• juegos sin conexión, que funcionan sin wifi
+• juegos para dos en el mismo móvil
+• juegos casuales y minijuegos de un solo dedo
+• juegos de deportes y de fuerza, como el sumo o el pulso
+• retos de reflejos y de precisión
+• juegos en familia, para niños y mayores
+
+■ Consejos
+• Si tiras sin parar, te quedas sin aire. Suelta mientras están firmes
+• Si respiran muy hondo, viene un ataque: guarda aire
+• Durante el ataque, arrastra hacia abajo para agacharte
+
+■ Características
+• Pantalla vertical y control con un dedo
+• Torneo en solitario y duelo para dos
+• Sin registro y también sin sonido
+• 20 idiomas
+
+Contiene anuncios. Si pierdes, puedes ver un anuncio para repetir la última ronda, una vez por partido.

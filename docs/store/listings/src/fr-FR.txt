@@ -1,0 +1,57 @@
+@lang fr
+@title Tir à la corde : 2 joueurs
+@short Tirez quand ils inspirent ! Tir à la corde en 3D, hors ligne, seul ou à deux
+@cap Tirez quand ils inspirent !|Huit amis, un seul élan|2 joueurs, un seul téléphone|Baissez-vous et tenez bon|Ne tombez pas dans le piège|Battez les six équipes
+@news Première version. Le tir à la corde à huit contre huit, seul ou à deux sur le même téléphone.
+Au tir à la corde, la force ne fait pas tout. Tirez à l’instant où l’autre équipe inspire, et la corde qui ne bougeait pas vient d’un coup vers vous.
+
+Ce jeu de tir à la corde en 3D, à huit contre huit, repose sur une idée simple : lire le souffle de l’adversaire. Maintenez pour tirer, relâchez pour respirer. Inutile de tapoter sans arrêt : il faut observer et choisir le bon moment. Une manche dure une trentaine de secondes au plus, parfait pour le bus, la récréation ou une pause à la maison.
+
+■ Comment jouer
+{HOW}
+
+■ Regardez les gens
+Aucune icône ne vous dit quand appuyer. Les indices sont la corde et les corps d’en face : les épaules montent, les bouches s’ouvrent, la corde tendue se relâche un peu. Appuyez alors, et toute votre équipe tire ensemble. Un jeu de réflexes, de rythme et de sang-froid, avec un seul doigt.
+
+■ Six équipes, six habitudes
+• {r0} : un souffle lent, idéal pour débuter
+• {r1} : un souffle court et un rythme rapide
+• {r2} : huit géants qui attaquent sans cesse
+• {r3} : leurs cris cassent votre rythme
+• {r4} : ils font semblant d’inspirer
+• {r5} : acculés, ils changent de rythme
+Gagnez deux manches pour avancer. Battez les six équipes et devenez champions.
+
+■ Des retournements incroyables
+Presque sur la ligne ? Rien n’est perdu. Plus la défaite est proche, plus une traction bien placée est puissante. Trois tractions parfaites de suite, et l’autre équipe s’effondre.
+
+■ Deux joueurs, un téléphone
+{DUEL}
+Un seul téléphone suffit : ni second appareil, ni compte, ni internet. Défiez vos amis, vos frères et sœurs, votre moitié ou vos enfants, face à face, en deux manches gagnantes. Un jeu de fête rapide pour la récré, les voyages et les soirées en famille.
+
+■ L’équipe du jour
+Chaque date amène une équipe spéciale, à affronter une seule fois par jour. Ce jour-là, tout le monde a le même adversaire : partagez votre résultat et comparez. Une partie interrompue peut être reprise.
+
+■ Une fête du sport en 3D
+Guirlandes de fanions, tentes blanches, public en folie, poussière sous les pieds et musique entraînante. Chaque personne se penche, s’agrippe, trébuche et respire à sa façon.
+
+■ Pour vous si vous cherchez
+• des jeux hors ligne, sans wifi
+• des jeux à deux sur le même téléphone
+• des petits jeux simples à un doigt
+• des jeux de sport et de force, comme le sumo ou le bras de fer
+• des défis de réflexes et de précision
+• des jeux en famille, pour enfants et adultes
+
+■ Conseils
+• Tirer sans arrêt fatigue l’équipe. Relâchez tant qu’ils sont solides
+• Une inspiration très profonde annonce une attaque : gardez du souffle
+• Pendant l’attaque, glissez vers le bas pour vous baisser
+
+■ Points forts
+• Écran vertical, un seul doigt
+• Tournoi en solo et duel à deux
+• Sans inscription, jouable sans le son
+• 20 langues
+
+Contient des publicités. Après une défaite, vous pouvez regarder une publicité pour rejouer la dernière manche, une fois par match.

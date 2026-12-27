@@ -1,0 +1,57 @@
+@lang it
+@title Tiro alla fune: 2 giocatori
+@short Tira quando prendono fiato! Tiro alla fune in 3D, offline, da soli o in due
+@cap Tira quando prendono fiato!|Otto amici, un solo strappo|2 giocatori, un telefono|Abbassati e resisti|Non cadere nella finta|Batti tutte e sei le squadre
+@news Prima versione. Il tiro alla fune otto contro otto, da soli o in due sullo stesso telefono.
+Nel tiro alla fune non vince solo la forza. Tira nell’istante in cui l’altra squadra prende fiato, e la corda che non si muoveva arriva di colpo dalla tua parte.
+
+Questo è un gioco di tiro alla fune in 3D, otto contro otto, con un’idea semplice: leggere il respiro degli avversari. Tieni premuto per tirare, lascia per respirare. Non serve toccare lo schermo all’impazzata: vince chi osserva bene e sceglie il momento giusto. Ogni manche dura al massimo una trentina di secondi, perfetta per l’autobus, la ricreazione o una pausa a casa.
+
+■ Come si gioca
+{HOW}
+
+■ Guarda le persone
+Nessuna icona ti dice quando premere. Gli indizi sono la corda e i corpi di fronte: le spalle si alzano, le bocche si aprono, la corda tesa cede un poco. Premi in quel momento e tutta la tua squadra tira insieme. È un gioco di riflessi, di ritmo e di sangue freddo, con un solo dito.
+
+■ Sei squadre, sei abitudini
+• {r0}: respiro lento, ideali per cominciare
+• {r1}: respiro corto e ritmo veloce
+• {r2}: otto giganti che attaccano di continuo
+• {r3}: i loro cori ti fanno perdere il ritmo
+• {r4}: fingono di prendere fiato per ingannarti
+• {r5}: se li metti alle strette, cambiano ritmo
+Vinci due manche per passare il turno. Batti tutte e sei le squadre e sarete campioni.
+
+■ Rimonte all’ultimo respiro
+Sei quasi sulla linea? Non è finita. Più la sconfitta è vicina, più è forte uno strappo dato al momento giusto. Con tre strappi perfetti di fila, l’altra squadra crolla.
+
+■ In due su un telefono
+{DUEL}
+Basta un telefono: niente secondo dispositivo, niente account, niente internet. Sfida amici, fratelli, figli o la tua dolce metà, faccia a faccia, a chi vince prima due manche. Un gioco veloce per le feste, la ricreazione, i viaggi e le serate in famiglia.
+
+■ La squadra di oggi
+Ogni data porta una squadra speciale, da affrontare una sola volta al giorno. In quel giorno tutti hanno lo stesso avversario: condividi il risultato e confrontalo. Se interrompi la partita, puoi riprenderla.
+
+■ Una festa dello sport in 3D
+Bandierine, tendoni bianchi, pubblico che tifa, polvere sotto i piedi e musica allegra. Ogni persona si piega, stringe la corda, inciampa e respira a modo suo.
+
+■ Adatto a te se cerchi
+• giochi offline, che funzionano senza wifi
+• giochi per due sullo stesso telefono
+• giochi semplici e minigiochi da un dito
+• giochi di sport e di forza, come il sumo o il braccio di ferro
+• sfide di riflessi e di precisione
+• giochi per tutta la famiglia, bambini e adulti
+
+■ Consigli
+• Tirare sempre stanca la squadra. Lascia mentre loro sono saldi
+• Un respiro molto profondo annuncia un attacco: tieni da parte il fiato
+• Durante l’attacco trascina verso il basso per abbassarti
+
+■ Caratteristiche
+• Schermo verticale e controllo con un dito
+• Torneo da soli e duello in due
+• Senza registrazione, si gioca anche senza audio
+• 20 lingue
+
+Contiene pubblicità. Se perdi, puoi guardare un annuncio per rigiocare l’ultima manche, una volta per partita.

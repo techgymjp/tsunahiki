@@ -53,7 +53,7 @@ Web 版はビルド不要。
 | 全画面 | 始める、題名に戻る、一時停止から再開、もう1回（次の相手） |
 | リワード | 2本取られて負けが決まった時、その1本をやり直す（1試合1回。結果とシェアに「やり直し1回」と出る） |
 
-- 広告ユニット ID は `src/app.js` の `production`、アプリ ID は `android/app/src/main/res/values/strings.xml` の `admob_app_id`。ID が空の種類は、本番では出ない（今はリワードが空）
+- 広告ユニット ID は `src/app.js` の `production`、アプリ ID は `android/app/src/main/res/values/strings.xml` の `admob_app_id`。ID が空の種類は、本番では出ない
 - APK は常にテスト広告。本番の広告を自分で触らない
 
 ## ライセンス

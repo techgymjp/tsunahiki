@@ -237,9 +237,9 @@ function loop(now) {
   if (view === 'play') {
     advance(performance.now()); hud(); if (tour.day && !m.over && now - savedAt > 500) saveToday(); scene.pace(dt * 1000);
     const f = m.foe, live = !m.over && m.t >= 0, quiet = live && f.inhaling && !f.broken;
-    audio.strain(!live || quiet ? 0 : surgingNow(m) ? 0.8 : 0.45);  // 吸う間だけ静かになる
-    const hot = m.brink || m.last || surgingNow(m); audio.bgm(quiet ? 0 : m.over ? 0.12 : 0.30, quiet || !live ? 0 : 0.17, !live || quiet ? 0 : hot ? 0.42 : 0);
-    audio.crowd(quiet ? 0 : m.over ? 0.35 : m.brink || m.last ? 0.4 : 0.2);
+    audio.strain(!live || quiet ? 0 : surgingNow(m) ? 0.8 : 0.45);  // 吸う間は、力む音だけが止まる。曲と歓声は途切れさせない
+    const hot = m.brink || m.last || surgingNow(m); audio.bgm(m.over ? 0.22 : 0.30, live ? 0.17 : 0.12, live && hot ? 0.42 : 0);
+    audio.crowd(m.over ? 0.35 : m.brink || m.last ? 0.4 : 0.2);
     if (live && m.opp.shout && !f.inhaling) { const k = f.n * 9 + Math.floor((f.since + 0.1) / m.opp.shout); if (k !== shouted) { shouted = k; audio.play('clap'); } }
     if (live && m.brink && !quiet && now - beatAt > 800) { beatAt = now; audio.play('heart'); }
     if (overAt && now - overAt > 1700) afterBout();

@@ -95,7 +95,7 @@ export function createTwo({ audio, text, fit, onHome, onShare, onPhase, touch, v
     }
     if (phase === 'end' && !ptr[0] && !ptr[1] && performance.now() > armAt) root.removeAttribute('data-wait');
     const live = phase === 'play' && !m.over && m.t >= 0, pulling = live && m.p[0].held && m.p[1].held, hot = live && (m.last || m.brink[0] || m.brink[1]);
-    audio.strain(pulling ? 0.45 : 0); audio.crowd(live ? hot ? 0.4 : 0.2 : m.over ? 0.35 : 0); audio.bgm(phase === 'play' ? 0.24 : 0.20, live ? 0.17 : phase === 'play' ? 0 : 0.30, hot ? 0.42 : 0);
+    audio.strain(pulling ? 0.45 : 0); audio.crowd(live ? hot ? 0.4 : 0.2 : m.over ? 0.35 : 0); audio.bgm(phase === 'play' ? 0.24 : 0.20, live ? 0.17 : phase === 'play' ? 0.12 : 0.30, hot ? 0.42 : 0);
     hud(); scene.frameDuel(m, dt);
   }
   $('dAgain').onclick = () => via(() => { won = [0, 0]; bout(); }); $('dBack').onclick = () => via(onHome); $('dShare').onclick = () => onShare(resultText, $('dShare'));
